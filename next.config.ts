@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
-              "connect-src 'self' https:",
+              "connect-src 'self' https: wss:",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",
@@ -29,11 +29,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), browsing-topics=(), interest-cohort=()",
-          },
-          {
-            key: "Feature-Policy",
-            value: "camera 'none'; microphone 'none'; geolocation 'none'",
+            value: "camera=(self), microphone=(self), geolocation=(), browsing-topics=(), interest-cohort=()",
           },
           {
             key: "Referrer-Policy",

@@ -1,17 +1,32 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
+import { sendPasswordResetEmail } from "@/lib/mailer";
+import { checkRateLimit, getClientIp, logSecurityEvent } from "@/lib/security";
 import { createPasswordResetToken } from "@/services/auth/auth.service";
 
 const forgotPasswordSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
 });
+
+const GENERIC_RESET_MESSAGE =
+  "If an account exists for this email, a password reset link will be sent shortly.";
 
 export default async function handler(
   request: NextApiRequest,
-  response: NextApiResponse,
+  response: NextApiResponse
 ) {
   if (request.method !== "POST") {
     return response.status(405).json({ message: "Method not allowed." });
+  }
+
+  const ip = getClientIp(request.headers, request.socket?.remoteAddress);
+  const rateCheck = checkRateLimit(`forgot-password:${ip}`, 5, 15 * 60 * 1000);
+
+  if (!rateCheck.allowed) {
+    response.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
+    return response.status(429).json({
+      message: "Too many password reset requests. Please try again later.",
+    });
   }
 
   try {
@@ -23,22 +38,28 @@ export default async function handler(
       });
     }
 
-    const token = await createPasswordResetToken(parsed.data.email);
+    const result = await createPasswordResetToken(parsed.data.email);
 
-    if (!token) {
-      return response.status(200).json({
-        message: "If an account exists for this email, a reset link is now ready.",
+    if (result) {
+      await sendPasswordResetEmail({
+        to: result.email,
+        name: result.name,
+        rawToken: result.rawToken,
+      }).catch(() => null);
+
+      logSecurityEvent({
+        action: "auth.forgot_password",
+        outcome: "SUCCESS",
+        ip,
       });
     }
 
     return response.status(200).json({
-      message: "Reset link created successfully.",
-      resetUrl: `/reset-password?token=${token}`,
+      message: GENERIC_RESET_MESSAGE,
     });
-  } catch (error) {
+  } catch {
     return response.status(500).json({
       message: "Password reset could not be started.",
-      error: error instanceof Error ? error.message : "Unknown error",
     });
   }
 }

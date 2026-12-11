@@ -2,10 +2,13 @@ import crypto from "node:crypto";
 import { hash } from "bcrypt";
 import { prisma } from "@/lib/prisma";
 
-function getNormalizedEnvValue(value: string | undefined, fallback: string) {
-  const resolved = (value || fallback).trim();
-
+function getNormalizedEnvValue(value: string | undefined) {
+  const resolved = (value || "").trim();
   return resolved.replace(/^['"]|['"]$/g, "").trim();
+}
+
+export function hashResetToken(rawToken: string) {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
 }
 
 export async function getUserByEmail(email: string) {
@@ -16,22 +19,32 @@ export async function getUserByEmail(email: string) {
     include: {
       studentProfile: true,
       teacherProfile: true,
+      passwordResetTokens: {
+        where: {
+          usedAt: { not: null },
+        },
+        orderBy: {
+          usedAt: "desc",
+        },
+        take: 1,
+        select: {
+          usedAt: true,
+        },
+      },
     },
   });
 }
 
 export async function ensureSuperAdminUser() {
-  const email = getNormalizedEnvValue(
-    process.env.SUPER_ADMIN_EMAIL,
-    "admin@shaykhabuibrahim.com"
-  ).toLowerCase();
-  const password = getNormalizedEnvValue(
-    process.env.SUPER_ADMIN_PASSWORD,
-    "Admin@123456"
-  );
-  const name = getNormalizedEnvValue(process.env.SUPER_ADMIN_NAME, "Super Admin");
+  const email = getNormalizedEnvValue(process.env.SUPER_ADMIN_EMAIL).toLowerCase();
+  const password = getNormalizedEnvValue(process.env.SUPER_ADMIN_PASSWORD);
+  const name = getNormalizedEnvValue(process.env.SUPER_ADMIN_NAME) || "Super Admin";
 
-  const hashedPassword = await hash(password, 10);
+  if (!email || !password) {
+    throw new Error("SUPER_ADMIN_ENV_NOT_CONFIGURED");
+  }
+
+  const hashedPassword = await hash(password, 12);
 
   return prisma.user.upsert({
     where: { email },
@@ -57,12 +70,16 @@ export async function registerUser(input: {
   name: string;
   email: string;
   password: string;
-  role: "STUDENT" | "PARENT" | "TEACHER";
+  role: "STUDENT" | "PARENT";
   phone?: string;
   guardianName?: string;
   guardianPhone?: string;
   timezone?: string;
 }) {
+  if (input.role !== "STUDENT" && input.role !== "PARENT") {
+    throw new Error("FORBIDDEN_ROLE");
+  }
+
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
   const existingUser = await prisma.user.findUnique({
@@ -73,7 +90,7 @@ export async function registerUser(input: {
     throw new Error("USER_ALREADY_EXISTS");
   }
 
-  const password = await hash(input.password, 10);
+  const password = await hash(input.password, 12);
 
   return prisma.user.create({
     data: {
@@ -82,27 +99,14 @@ export async function registerUser(input: {
       password,
       role: input.role,
       phone: input.phone?.trim() || null,
-      studentProfile:
-        input.role === "STUDENT" || input.role === "PARENT"
-          ? {
-              create: {
-                phone: input.phone?.trim() || null,
-                guardianName: input.guardianName?.trim() || null,
-                guardianPhone: input.guardianPhone?.trim() || null,
-                timezone: input.timezone?.trim() || "Asia/Karachi",
-              },
-            }
-          : undefined,
-      teacherProfile:
-        input.role === "TEACHER"
-          ? {
-              create: {
-                bio: `${name} is registered as a Shaykh Abu Ibrahim academy teacher.`,
-                expertise: "Islamic Studies",
-                headline: "Academy Teacher",
-              },
-            }
-          : undefined,
+      studentProfile: {
+        create: {
+          phone: input.phone?.trim() || null,
+          guardianName: input.guardianName?.trim() || null,
+          guardianPhone: input.guardianPhone?.trim() || null,
+          timezone: input.timezone?.trim() || "Asia/Karachi",
+        },
+      },
     },
     select: {
       id: true,
@@ -113,51 +117,84 @@ export async function registerUser(input: {
 }
 
 export async function createPasswordResetToken(email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
   const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase() },
+    where: { email: normalizedEmail },
+    select: { id: true, email: true, name: true },
   });
 
   if (!user) {
     return null;
   }
 
-  const token = crypto.randomBytes(24).toString("hex");
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashResetToken(rawToken);
   const expiresAt = new Date(Date.now() + 1000 * 60 * 30);
 
-  await prisma.passwordResetToken.create({
-    data: {
-      userId: user.id,
-      token,
-      expiresAt,
-    },
-  });
+  await prisma.$transaction([
+    prisma.passwordResetToken.updateMany({
+      where: {
+        userId: user.id,
+        usedAt: null,
+      },
+      data: {
+        usedAt: new Date(),
+      },
+    }),
+    prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        token: tokenHash,
+        expiresAt,
+      },
+    }),
+  ]);
 
-  return token;
+  return {
+    rawToken,
+    email: user.email,
+    name: user.name,
+  };
 }
 
-export async function resetUserPassword(token: string, password: string) {
+export async function resetUserPassword(rawToken: string, password: string) {
+  const tokenHash = hashResetToken(rawToken.trim());
+  const now = new Date();
   const resetToken = await prisma.passwordResetToken.findUnique({
-    where: { token },
+    where: { token: tokenHash },
   });
 
   if (
     !resetToken ||
     resetToken.usedAt ||
-    resetToken.expiresAt.getTime() < Date.now()
+    resetToken.expiresAt.getTime() <= now.getTime()
   ) {
     throw new Error("INVALID_RESET_TOKEN");
   }
 
-  const hashedPassword = await hash(password, 10);
+  const hashedPassword = await hash(password, 12);
 
-  await prisma.$transaction([
-    prisma.user.update({
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: {
+        id: resetToken.id,
+        usedAt: null,
+        expiresAt: {
+          gt: now,
+        },
+      },
+      data: {
+        usedAt: now,
+      },
+    });
+
+    if (claimed.count !== 1) {
+      throw new Error("INVALID_RESET_TOKEN");
+    }
+
+    await tx.user.update({
       where: { id: resetToken.userId },
       data: { password: hashedPassword },
-    }),
-    prisma.passwordResetToken.update({
-      where: { id: resetToken.id },
-      data: { usedAt: new Date() },
-    }),
-  ]);
+    });
+  });
 }

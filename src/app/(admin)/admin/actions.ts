@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { getInlineLanguageLabelValues } from "@/lib/content-localization";
 import { prisma } from "@/lib/prisma";
+import { isSafeUrl, logSecurityEvent } from "@/lib/security";
 import { getUploadTitle, saveUploadedFile } from "@/lib/upload-storage";
 import {
   updateHomepageHeroSettings,
@@ -117,6 +118,25 @@ async function requireAdminAccess() {
 
   if (!session?.user?.id || !["SUPER_ADMIN", "ADMIN", "EDITOR"].includes(session.user.role)) {
     redirect("/login?next=/admin");
+  }
+
+  return session.user;
+}
+
+async function requireFullAdminAccess() {
+  const session = await auth();
+
+  if (!session?.user?.id || !["SUPER_ADMIN", "ADMIN"].includes(session.user.role)) {
+    if (session?.user?.id) {
+      logSecurityEvent({
+        action: "admin.privileged_action",
+        outcome: "DENIED",
+        actorId: session.user.id,
+        actorRole: session.user.role,
+        detail: "insufficient_admin_role",
+      });
+    }
+    redirect("/admin?error=forbidden");
   }
 
   return session.user;
@@ -280,11 +300,20 @@ export async function createCourseAction(formData: FormData) {
 }
 
 export async function deleteCourseAction(formData: FormData) {
-  await requireAdminAccess();
+  const user = await requireFullAdminAccess();
   const view = cleanValue(formData.get("view")) || "courses";
+  const courseId = String(formData.get("id") || "");
 
   try {
-    await deleteAdminCourse(String(formData.get("id") || ""));
+    await deleteAdminCourse(courseId);
+    logSecurityEvent({
+      action: "admin.course_delete",
+      outcome: "SUCCESS",
+      actorId: user.id,
+      actorRole: user.role,
+      targetType: "course",
+      targetId: courseId,
+    });
   } catch {
     redirect(buildAdminRedirect("error=course-delete-failed", view));
   }
@@ -455,7 +484,7 @@ export async function updateBookAction(formData: FormData) {
 }
 
 export async function saveSiteSettingsAction(formData: FormData) {
-  await requireAdminAccess();
+  await requireFullAdminAccess();
   const view = "settings";
 
   try {
@@ -623,7 +652,7 @@ export async function saveHomepageHeroSettingsAction(formData: FormData) {
 }
 
 export async function issueCertificateAction(formData: FormData) {
-  const user = await requireAdminAccess();
+  const user = await requireFullAdminAccess();
   const view = cleanValue(formData.get("view")) || "operations";
   const studentEmail = cleanValue(formData.get("studentEmail"));
   const courseId = cleanValue(formData.get("courseId"));
@@ -634,11 +663,19 @@ export async function issueCertificateAction(formData: FormData) {
   }
 
   try {
-    await issueCertificate({
+    const cert = await issueCertificate({
       studentEmail,
       courseId,
       issuedById: user.id,
       issuedAt: issuedAtValue ? new Date(issuedAtValue) : undefined,
+    });
+    logSecurityEvent({
+      action: "admin.certificate_issue",
+      outcome: "SUCCESS",
+      actorId: user.id,
+      actorRole: user.role,
+      targetType: "certificate",
+      targetId: cert.id,
     });
   } catch {
     redirect(buildAdminRedirect("error=certificate-issue-failed", view));
@@ -650,7 +687,7 @@ export async function issueCertificateAction(formData: FormData) {
 }
 
 export async function updateAdmissionStatusAction(formData: FormData) {
-  await requireAdminAccess();
+  const user = await requireFullAdminAccess();
   const view = cleanValue(formData.get("view")) || "operations";
   const id = cleanValue(formData.get("id"));
   const status = cleanValue(formData.get("status")) as
@@ -668,6 +705,15 @@ export async function updateAdmissionStatusAction(formData: FormData) {
     await prisma.admission.update({
       where: { id },
       data: { status },
+    });
+    logSecurityEvent({
+      action: "admin.admission_status_update",
+      outcome: "SUCCESS",
+      actorId: user.id,
+      actorRole: user.role,
+      targetType: "admission",
+      targetId: id,
+      detail: status,
     });
   } catch {
     redirect(buildAdminRedirect("error=admission-status-failed", view));
@@ -749,7 +795,7 @@ export async function createAssignmentAction(formData: FormData) {
 }
 
 export async function createEnrollmentAction(formData: FormData) {
-  await requireAdminAccess();
+  const actor = await requireFullAdminAccess();
   const view = cleanValue(formData.get("view")) || "operations";
   const studentEmail = cleanValue(formData.get("studentEmail")).toLowerCase();
   const courseId = cleanValue(formData.get("courseId"));
@@ -787,6 +833,15 @@ export async function createEnrollmentAction(formData: FormData) {
         status,
       },
     });
+    logSecurityEvent({
+      action: "admin.enrollment_upsert",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "course",
+      targetId: courseId,
+      detail: status,
+    });
   } catch {
     redirect(buildAdminRedirect("error=enrollment-create-failed", view));
   }
@@ -797,7 +852,7 @@ export async function createEnrollmentAction(formData: FormData) {
 }
 
 export async function createPaymentAction(formData: FormData) {
-  await requireAdminAccess();
+  const actor = await requireFullAdminAccess();
   const view = cleanValue(formData.get("view")) || "operations";
   const userEmail = cleanValue(formData.get("userEmail")).toLowerCase();
   const courseId = cleanValue(formData.get("courseId"));
@@ -841,6 +896,15 @@ export async function createPaymentAction(formData: FormData) {
         paidAt: status === "PAID" ? new Date() : null,
       },
     });
+    logSecurityEvent({
+      action: "admin.payment_upsert",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "payment",
+      targetId: referenceId,
+      detail: status,
+    });
   } catch {
     redirect(buildAdminRedirect("error=payment-create-failed", view));
   }
@@ -851,7 +915,7 @@ export async function createPaymentAction(formData: FormData) {
 }
 
 export async function createLiveClassAction(formData: FormData) {
-  await requireAdminAccess();
+  await requireFullAdminAccess();
   const view = "operations";
   const title = cleanValue(formData.get("title"));
   const courseId = cleanValue(formData.get("courseId"));
@@ -890,7 +954,7 @@ export async function createLiveClassAction(formData: FormData) {
 }
 
 export async function updateLiveClassAction(formData: FormData) {
-  await requireAdminAccess();
+  await requireFullAdminAccess();
   const view = "operations";
   const sessionId = cleanValue(formData.get("sessionId"));
   const status = cleanValue(formData.get("status")) as
@@ -901,7 +965,7 @@ export async function updateLiveClassAction(formData: FormData) {
     | "";
   const recordingUrl = cleanValue(formData.get("recordingUrl"));
 
-  if (!sessionId || (!status && !recordingUrl)) {
+  if (!sessionId || (!status && !recordingUrl) || (recordingUrl && !isSafeUrl(recordingUrl))) {
     redirect(buildAdminRedirect("error=live-class-update-failed", view));
   }
 
@@ -925,11 +989,16 @@ export async function updateLiveClassAction(formData: FormData) {
 export async function createMediaRecordAction(formData: FormData) {
   const user = await requireAdminAccess();
   const view = cleanValue(formData.get("view")) || "operations";
-  const uploadedFile = await saveUploadedFile(formData.get("mediaFile"), "media");
+  let uploadedFile: Awaited<ReturnType<typeof saveUploadedFile>> = null;
+  try {
+    uploadedFile = await saveUploadedFile(formData.get("mediaFile"), "media");
+  } catch {
+    redirect(buildAdminRedirect("error=media-create-failed", view));
+  }
   const url = uploadedFile?.url || cleanValue(formData.get("url"));
   const filename = uploadedFile?.filename || cleanValue(formData.get("filename"));
 
-  if (!url || !filename) {
+  if (!url || !filename || !isSafeUrl(url)) {
     redirect(buildAdminRedirect("error=media-create-failed", view));
   }
 

@@ -11,7 +11,7 @@ type RegisterFormProps = {
   locale: SiteLocale;
 };
 
-type RegisterRole = "STUDENT" | "PARENT" | "TEACHER";
+type RegisterRole = "STUDENT" | "PARENT";
 
 const copyByLocale = {
   en: {
@@ -84,10 +84,6 @@ const copyByLocale = {
     passwordPlaceholder: "8 أحرف على الأقل",
   },
 } as const;
-
-function getDashboardPath(role: RegisterRole) {
-  return role === "TEACHER" ? "/teacher" : "/student";
-}
 
 export function RegisterForm({ locale }: RegisterFormProps) {
   const copy = copyByLocale[locale];
@@ -185,7 +181,6 @@ export function RegisterForm({ locale }: RegisterFormProps) {
           >
             <option value="STUDENT">{copy.student}</option>
             <option value="PARENT">{copy.parent}</option>
-            <option value="TEACHER">{copy.teacher}</option>
           </select>
         </div>
       </div>

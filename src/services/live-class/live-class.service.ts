@@ -155,9 +155,7 @@ export async function authorizeLiveClassJoin(input: {
           enrollments: {
             where: {
               studentId: input.userId,
-              status: {
-                in: ["PENDING", "ACTIVE"],
-              },
+              status: "ACTIVE",
             },
             select: {
               id: true,

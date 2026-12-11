@@ -14,8 +14,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Login required." }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => ({}));
-  const sessionId = String(body.sessionId || "").trim();
+  const body = await request.json().catch(() => null);
+  const sessionId = typeof body?.sessionId === "string" ? body.sessionId.trim() : "";
 
   if (!sessionId) {
     return NextResponse.json({ message: "Live class session is required." }, { status: 400 });

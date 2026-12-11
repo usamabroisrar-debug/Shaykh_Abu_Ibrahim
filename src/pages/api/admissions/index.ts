@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 import { createAdmission } from "@/services/admission/admission.service";
 import { createStripeCheckoutForCourse } from "@/services/payment/payment-gateway.service";
 
@@ -23,6 +24,15 @@ export default async function handler(
 ) {
   if (request.method !== "POST") {
     return response.status(405).json({ message: "Method not allowed." });
+  }
+
+  const ip = getClientIp(request.headers, request.socket?.remoteAddress);
+  const rateCheck = checkRateLimit(`admissions:${ip}`, 10, 15 * 60 * 1000);
+  if (!rateCheck.allowed) {
+    response.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
+    return response.status(429).json({
+      message: "Too many admission requests. Please try again later.",
+    });
   }
 
   try {
@@ -60,10 +70,9 @@ export default async function handler(
       admissionId: admission.id,
       checkoutUrl,
     });
-  } catch (error) {
+  } catch {
     return response.status(500).json({
       message: "Admission request could not be submitted.",
-      error: error instanceof Error ? error.message : "Unknown error",
     });
   }
 }

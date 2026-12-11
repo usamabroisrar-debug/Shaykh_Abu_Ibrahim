@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
+import { checkRateLimit, getClientIp, logSecurityEvent } from "@/lib/security";
 import { registerUser } from "@/services/auth/auth.service";
 
 const optionalText = z.preprocess(
@@ -8,10 +9,10 @@ const optionalText = z.preprocess(
 );
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2),
-  email: z.string().trim().email(),
-  password: z.string().min(8),
-  role: z.enum(["STUDENT", "PARENT", "TEACHER"]).default("STUDENT"),
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(8).max(128),
+  role: z.enum(["STUDENT", "PARENT"]).default("STUDENT"),
   phone: optionalText,
   guardianName: optionalText,
   guardianPhone: optionalText,
@@ -20,13 +21,39 @@ const registerSchema = z.object({
 
 export default async function handler(
   request: NextApiRequest,
-  response: NextApiResponse,
+  response: NextApiResponse
 ) {
   if (request.method !== "POST") {
     return response.status(405).json({ message: "Method not allowed." });
   }
 
+  const ip = getClientIp(request.headers, request.socket?.remoteAddress);
+  const rateCheck = checkRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);
+
+  if (!rateCheck.allowed) {
+    response.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
+    return response.status(429).json({
+      message: "Too many registration attempts. Please try again later.",
+    });
+  }
+
   try {
+    const requestedRole =
+      typeof request.body?.role === "string" ? request.body.role.trim().toUpperCase() : undefined;
+
+    if (requestedRole && requestedRole !== "STUDENT" && requestedRole !== "PARENT") {
+      logSecurityEvent({
+        action: "auth.register",
+        outcome: "DENIED",
+        ip,
+        detail: `forbidden_role_${requestedRole}`,
+      });
+
+      return response.status(403).json({
+        message: "Public registration is only available for students and parents.",
+      });
+    }
+
     const parsed = registerSchema.safeParse(request.body);
 
     if (!parsed.success) {
@@ -37,6 +64,14 @@ export default async function handler(
     }
 
     const user = await registerUser(parsed.data);
+
+    logSecurityEvent({
+      action: "auth.register",
+      outcome: "SUCCESS",
+      actorId: user.id,
+      actorRole: user.role,
+      ip,
+    });
 
     return response.status(201).json({
       message: "Account created successfully.",
@@ -49,9 +84,14 @@ export default async function handler(
       });
     }
 
+    if (error instanceof Error && error.message === "FORBIDDEN_ROLE") {
+      return response.status(403).json({
+        message: "Public registration is only available for students and parents.",
+      });
+    }
+
     return response.status(500).json({
       message: "Registration could not be completed right now.",
-      error: error instanceof Error ? error.message : "Unknown error",
     });
   }
 }

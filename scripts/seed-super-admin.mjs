@@ -37,12 +37,16 @@ if (!connectionString) {
 const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
-const email = (process.env.SUPER_ADMIN_EMAIL || "admin@shaykhabuibrahim.com").toLowerCase();
-const password = process.env.SUPER_ADMIN_PASSWORD || "Admin@123456";
-const name = process.env.SUPER_ADMIN_NAME || "Super Admin";
+const email = (process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
+const password = (process.env.SUPER_ADMIN_PASSWORD || "").trim();
+const name = (process.env.SUPER_ADMIN_NAME || "Super Admin").trim();
+
+if (!email || !password) {
+  throw new Error("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be set in the environment.");
+}
 
 async function main() {
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, 12);
 
   const user = await prisma.user.upsert({
     where: {
@@ -66,7 +70,6 @@ async function main() {
   });
 
   console.log(`Super admin ready: ${user.email} (${user.role})`);
-  console.log(`Password: ${password}`);
 }
 
 main()

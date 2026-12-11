@@ -16,7 +16,7 @@ function applySecurityHeaders(response: NextResponse) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https:",
+    "connect-src 'self' https: wss:",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -25,7 +25,7 @@ function applySecurityHeaders(response: NextResponse) {
   ].join("; "));
   response.headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=(), browsing-topics=(), interest-cohort=()",
+    "camera=(self), microphone=(self), geolocation=(), browsing-topics=(), interest-cohort=()"
   );
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
@@ -42,6 +42,13 @@ export async function proxy(request: NextRequest) {
   });
 
   const { pathname, search } = request.nextUrl;
+
+  if (pathname.startsWith("/live-class") && !token) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", `${pathname}${search}`);
+    return applySecurityHeaders(NextResponse.redirect(loginUrl));
+  }
+
   const isAuthPage =
     pathname === "/login" ||
     pathname === "/register" ||
