@@ -1,96 +1,106 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import styles from "@/components/auth/AuthForms.module.css";
+import { auth, getDashboardPath } from "@/lib/auth";
 import { getLocaleFromCookies } from "@/lib/locale";
 import { buildMetadata } from "@/lib/metadata";
 
 export const metadata = buildMetadata({
   title: "Create Account",
   description:
-    "Create a student, parent, or teacher account for admissions, course enrollment, dashboard access, and private academy resources.",
+    "Create a student or parent account at Shaykh Abu Ibrahim Islamic Academy for courses, admissions, and learning progress.",
   path: "/register",
 });
 
 export default async function RegisterPage() {
   const locale = getLocaleFromCookies(await cookies());
+  const session = await auth();
+
+  if (session?.user?.id) {
+    redirect(getDashboardPath(session.user.role));
+  }
+
   const copy = {
     en: {
       eyebrow: "New account",
-      title: "Create your Shaykh Abu Ibrahim academy account",
+      title: "Begin your Islamic learning journey",
       description:
-        "Register as a student, parent, or teacher so admissions, course enrollment, dashboard access, and future learning records stay connected.",
+        "Create a student or parent account in seconds. Course preferences, guardian details, and class schedules can be completed during admission.",
       benefits: [
         {
-          title: "Student and parent ready",
-          text: "Keep admission details, guardian contact, enrollment, and learning progress in one place.",
+          title: "Simple 1-step registration",
+          text: "Start with your name, email, and password — no lengthy forms upfront.",
         },
         {
-          title: "Teacher onboarding path",
-          text: "Teacher accounts can access role-specific tools as the academy workflow expands.",
+          title: "Student & parent ready",
+          text: "Track courses, live classes, attendance, and certificates in one place.",
         },
         {
-          title: "Prepared for LMS growth",
-          text: "Your account supports dashboards, certificates, quizzes, lessons, and future course activity.",
+          title: "Protected academy access",
+          text: "Your account and learning records stay private and role-protected.",
         },
       ],
       cardEyebrow: "Register",
       cardTitle: "Create your account",
       cardDescription:
-        "After registration, you will be signed in automatically and sent to the right dashboard.",
+        "You will be signed in automatically and taken to your learning dashboard.",
     },
     ur: {
       eyebrow: "نیا اکاؤنٹ",
-      title: "شیخ ابو ابراہیم اکیڈمی کا اکاؤنٹ بنائیں",
+      title: "اپنا اسلامی تعلیمی سفر شروع کریں",
       description:
-        "طالب علم، والدین، یا استاد کے طور پر رجسٹر کریں تاکہ داخلہ، کورس انرولمنٹ، ڈیش بورڈ، اور تعلیمی ریکارڈ ایک جگہ محفوظ رہیں۔",
+        "چند لمحوں میں طالب علم یا والدین کا اکاؤنٹ بنائیں۔ کورس ترجیحات، سرپرست کی تفصیلات، اور کلاس ٹائمنگ داخلہ فارم میں مکمل کی جا سکتی ہیں۔",
       benefits: [
         {
-          title: "طلبہ اور والدین کے لیے آسان",
-          text: "داخلہ معلومات، سرپرست رابطہ، انرولمنٹ، اور تعلیمی پیش رفت ایک ہی جگہ رہتی ہے۔",
+          title: "آسان ایک مرحلہ رجسٹریشن",
+          text: "صرف نام، ای میل، اور پاس ورڈ سے آغاز کریں — طویل فارم کی ضرورت نہیں۔",
         },
         {
-          title: "اساتذہ کے لیے راستہ",
-          text: "استاد کا اکاؤنٹ اکیڈمی کے متعلقہ ٹولز اور ورک فلو تک رسائی دے سکتا ہے۔",
+          title: "طلبہ اور والدین کے لیے تیار",
+          text: "کورسز، لائیو کلاسز، حاضری، اور سرٹیفکیٹس ایک ہی جگہ دیکھیں۔",
         },
         {
-          title: "LMS کے لیے تیار",
-          text: "یہ اکاؤنٹ ڈیش بورڈ، اسباق، کوئزز، سرٹیفکیٹس، اور کورس سرگرمیوں کے لیے تیار ہے۔",
+          title: "محفوظ اکیڈمی رسائی",
+          text: "آپ کا اکاؤنٹ اور تعلیمی ریکارڈ مکمل طور پر محفوظ رہتا ہے۔",
         },
       ],
       cardEyebrow: "رجسٹر",
       cardTitle: "اپنا اکاؤنٹ بنائیں",
       cardDescription:
-        "رجسٹریشن کے بعد آپ کو خودکار طور پر لاگ اِن کر کے درست ڈیش بورڈ پر بھیج دیا جائے گا۔",
+        "اکاؤنٹ بننے کے بعد آپ خودکار طور پر لاگ اِن ہو کر اپنے ڈیش بورڈ پر پہنچ جائیں گے۔",
     },
     ar: {
       eyebrow: "حساب جديد",
-      title: "أنشئ حسابك في أكاديمية شيخ أبو إبراهيم",
+      title: "ابدأ رحلتك في التعلّم الإسلامي",
       description:
-        "سجل كطالب أو ولي أمر أو معلم حتى تبقى بيانات القبول والتسجيل والدروس والسجلات التعليمية مرتبطة في مكان واحد.",
+        "أنشئ حساب طالب أو ولي أمر في ثوانٍ. يمكن استكمال تفضيلات الدورات وبيانات ولي الأمر والجدول لاحقًا عند التقديم.",
       benefits: [
         {
-          title: "جاهز للطلاب وأولياء الأمور",
-          text: "تبقى بيانات القبول ومعلومات ولي الأمر والتسجيل والتقدم الدراسي في مكان واحد.",
+          title: "تسجيل بسيط في خطوة واحدة",
+          text: "ابدأ بالاسم والبريد الإلكتروني وكلمة المرور دون نماذج طويلة مسبقًا.",
         },
         {
-          title: "مسار للمعلمين",
-          text: "يمكن لحساب المعلم الوصول إلى أدوات العمل المناسبة مع توسع نظام الأكاديمية.",
+          title: "مناسب للطلاب وأولياء الأمور",
+          text: "تابع الدورات والدروس المباشرة والحضور والشهادات في مكان واحد.",
         },
         {
-          title: "مهيأ لنظام التعلم",
-          text: "يدعم الحساب اللوحات والدروس والاختبارات والشهادات ونشاط الدورات مستقبلا.",
+          title: "وصول محمي للأكاديمية",
+          text: "يبقى حسابك وسجلاتك التعليمية خاصة ومحمية.",
         },
       ],
       cardEyebrow: "تسجيل",
       cardTitle: "أنشئ حسابك",
       cardDescription:
-        "بعد التسجيل سيتم تسجيل دخولك تلقائيا وتحويلك إلى لوحة التحكم المناسبة.",
+        "سيتم تسجيل دخولك تلقائيًا ونقلك إلى لوحة التعلّم الخاصة بك.",
     },
   }[locale];
 
   return (
     <AuthShell
+      locale={locale}
+      mode="split"
       eyebrow={copy.eyebrow}
       title={copy.title}
       description={copy.description}
