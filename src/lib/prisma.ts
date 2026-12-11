@@ -12,6 +12,9 @@ const connectionString =
 
 const adapter = new PrismaPg({
   connectionString,
+  max: process.env.VERCEL ? 3 : 10,
+  idleTimeoutMillis: 15000,
+  connectionTimeoutMillis: 5000,
 });
 
 export const prisma =

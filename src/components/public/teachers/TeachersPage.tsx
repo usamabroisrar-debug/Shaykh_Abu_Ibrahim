@@ -1,13 +1,11 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { Card, Container, Section } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublicTeachers } from "@/services/teacher/teacher.service";
 import styles from "./TeachersPage.module.css";
 
-export async function TeachersPage() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function TeachersPage({ locale = "en" }: { locale?: SiteLocale }) {
   const teachers = await getPublicTeachers();
   const copy = {
     en: {

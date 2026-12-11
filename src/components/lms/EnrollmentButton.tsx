@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { Button } from "@/components/shared";
 
 type EnrollmentButtonProps = {
   courseSlug: string;
-  isAuthenticated: boolean;
+  isAuthenticated?: boolean;
 };
 
 export function EnrollmentButton({
@@ -14,6 +15,8 @@ export function EnrollmentButton({
   isAuthenticated,
 }: EnrollmentButtonProps) {
   const router = useRouter();
+  const { status } = useSession();
+  const authenticated = isAuthenticated ?? status === "authenticated";
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -22,7 +25,7 @@ export function EnrollmentButton({
     setMessage("");
     setError("");
 
-    if (!isAuthenticated) {
+    if (!authenticated && status !== "loading") {
       router.push(`/login?next=/courses/${courseSlug}`);
       return;
     }

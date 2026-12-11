@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Container, Section, SectionTitle } from "@/components/shared";
@@ -7,7 +6,7 @@ import {
   resolveLocalizedParagraphs,
   resolveLocalizedRichText,
 } from "@/lib/content-localization";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import {
   getPublishedBlogBySlug,
   getPublishedBlogs,
@@ -16,10 +15,10 @@ import styles from "./BlogDetailPage.module.css";
 
 type BlogDetailPageProps = {
   slug: string;
+  locale?: SiteLocale;
 };
 
-export async function BlogDetailPage({ slug }: BlogDetailPageProps) {
-  const locale = getLocaleFromCookies(await cookies());
+export async function BlogDetailPage({ slug, locale = "en" }: BlogDetailPageProps) {
   const post = await getPublishedBlogBySlug(slug);
 
   if (!post) {

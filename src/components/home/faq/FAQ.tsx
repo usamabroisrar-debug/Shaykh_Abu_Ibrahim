@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { Container, Section, SectionTitle } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import styles from "./FAQ.module.css";
 
 const copy = {
@@ -54,8 +53,7 @@ const copy = {
   },
 } as const;
 
-export async function FAQ() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function FAQ({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
   const faqJsonLd = {
     "@context": "https://schema.org",

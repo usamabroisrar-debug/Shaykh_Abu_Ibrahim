@@ -1,18 +1,18 @@
-import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Container, Section, SectionTitle } from "@/components/shared";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublicBookBySlug, getPublicBooks } from "@/services/book/book.service";
 import styles from "./BookDetailPage.module.css";
 
 type BookDetailPageProps = {
   slug: string;
+  locale?: SiteLocale;
 };
 
-export async function BookDetailPage({ slug }: BookDetailPageProps) {
-  const locale = getLocaleFromCookies(await cookies());
+export async function BookDetailPage({ slug, locale = "en" }: BookDetailPageProps) {
   const book = await getPublicBookBySlug(slug);
 
   if (!book) {
@@ -103,10 +103,20 @@ export async function BookDetailPage({ slug }: BookDetailPageProps) {
           </div>
 
           <div className={styles.panel}>
-            {book.coverUrl ? (
+            {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
+              <Image
+                src={book.coverUrl}
+                alt={resolveLocalizedInlineText(book.title, locale)}
+                width={640}
+                height={400}
+                sizes="(max-width: 768px) calc(100vw - 48px), 400px"
+                className={styles.cover}
+                style={{ objectFit: "cover" }}
+              />
+            ) : book.coverUrl ? (
               <span
                 className={styles.cover}
-                style={{ backgroundImage: `url(${book.coverUrl})` }}
+                style={{ backgroundImage: `url("${book.coverUrl}")` }}
                 aria-hidden="true"
               />
             ) : null}

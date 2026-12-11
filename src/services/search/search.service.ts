@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import {
   resolveLocalizedInlineText,
   resolveLocalizedRichText,
@@ -37,6 +38,20 @@ function includesQuery(haystack: Array<string | undefined>, query: string) {
   return haystack.filter(Boolean).join(" ").toLowerCase().includes(query);
 }
 
+const getCachedSearchCatalog = unstable_cache(
+  async () => {
+    const [courses, teachers, books, blogs] = await Promise.all([
+      getPublicCourses(),
+      getPublicTeachers(),
+      getPublicBooks(),
+      getPublishedBlogs(),
+    ]);
+    return { courses, teachers, books, blogs };
+  },
+  ["public-search-catalog"],
+  { revalidate: 120 }
+);
+
 export async function searchSiteContent(rawQuery: string) {
   const query = rawQuery.trim().toLowerCase();
 
@@ -44,12 +59,7 @@ export async function searchSiteContent(rawQuery: string) {
     return [];
   }
 
-  const [courses, teachers, books, blogs] = await Promise.all([
-    getPublicCourses(),
-    getPublicTeachers(),
-    getPublicBooks(),
-    getPublishedBlogs(),
-  ]);
+  const { courses, teachers, books, blogs } = await getCachedSearchCatalog();
 
   const results: SearchResult[] = [];
 
@@ -133,5 +143,5 @@ export async function searchSiteContent(rawQuery: string) {
     }
   }
 
-  return results;
+  return results.slice(0, 30);
 }

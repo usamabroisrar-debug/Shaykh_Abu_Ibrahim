@@ -1,53 +1,9 @@
-:root {
-  --font-poppins: "Poppins", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-Regular.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-Medium.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-SemiBold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-Bold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-ExtraBold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 800 900;
-  font-display: swap;
-}
-
 @font-face {
   font-family: "Jameel Noori Nastaleeq Regular";
   src:
-    url("/fonts/JameelNooriNastaleeq.ttf") format("truetype"),
     local("Jameel Noori Nastaleeq Regular"),
-    local("Jameel Noori Nastaleeq");
+    local("Jameel Noori Nastaleeq"),
+    url("/fonts/JameelNooriNastaleeq.ttf") format("truetype");
   font-style: normal;
   font-weight: 400;
   font-display: swap;

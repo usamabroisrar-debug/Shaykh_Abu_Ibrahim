@@ -293,6 +293,7 @@ export async function getAdminDashboardData() {
               },
             },
             orderBy: [{ role: "asc" }, { createdAt: "desc" }],
+            take: 100,
           }),
         []
       ),

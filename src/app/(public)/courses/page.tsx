@@ -1,6 +1,8 @@
 import { CoursesPage } from "@/components/public/courses/CoursesPage";
 import { buildMetadata } from "@/lib/metadata";
 
+export const revalidate = 300;
+
 export const metadata = buildMetadata({
   title: "Islamic Courses",
   description:

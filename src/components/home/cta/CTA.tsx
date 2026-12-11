@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { Button, Container, Section } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import styles from "./CTA.module.css";
 
 const copy = {
@@ -36,8 +35,7 @@ const copy = {
   },
 } as const;
 
-export async function CTA() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function CTA({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
 
   return (

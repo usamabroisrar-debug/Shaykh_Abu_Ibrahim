@@ -1,16 +1,14 @@
-import { cookies } from "next/headers";
 import { Mail, MapPin } from "lucide-react";
 import { Button, Card, Container, Section } from "@/components/shared";
 import { ContactForm } from "@/components/lms/ContactForm";
 import { PageHero } from "@/components/public/PageHero/PageHero";
 import { SocialIcon } from "@/components/shared/SocialIcon";
 import { siteConfig } from "@/config/site";
-import { getLocaleContent, getLocaleFromCookies } from "@/lib/locale";
+import { getLocaleContent, type SiteLocale } from "@/lib/locale";
 import lmsStyles from "@/components/lms/LmsExperience.module.css";
 import styles from "./ContactPage.module.css";
 
-export async function ContactPage() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function ContactPage({ locale = "en" }: { locale?: SiteLocale }) {
   const content = getLocaleContent(locale);
   const contactMethods = [
     {

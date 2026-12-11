@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { ArrowRight } from "lucide-react";
 import { Button, Container, Section, SectionTitle } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublicCourses } from "@/services/course/course.service";
 import { CourseCard } from "./CourseCard";
 import styles from "./CoursesSection.module.css";
@@ -36,8 +35,7 @@ const copy = {
   },
 } as const;
 
-export async function CoursesSection() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function CoursesSection({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
   const allCourses = await getPublicCourses();
 

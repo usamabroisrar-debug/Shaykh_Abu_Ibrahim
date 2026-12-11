@@ -3,6 +3,8 @@ import { TeacherDetailPage } from "@/components/public/teachers/TeacherDetailPag
 import { buildMetadata } from "@/lib/metadata";
 import { getPublicTeacherBySlug, getPublicTeachers } from "@/services/teacher/teacher.service";
 
+export const revalidate = 300;
+
 export async function generateStaticParams() {
   const teachers = await getPublicTeachers();
   return teachers.map((teacher) => ({ slug: teacher.slug }));

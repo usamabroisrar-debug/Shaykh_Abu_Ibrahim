@@ -1,6 +1,9 @@
 export function getCourseImagePath(path: string) {
-  return path
-    .replace("-banner", "")
-    .replace("-thumb", "")
-    .replace(/\.webp$/i, ".svg");
+  const cleaned = path.replace("-banner", "").replace("-thumb", "");
+
+  if (cleaned.startsWith("/images/courses/") && /\.png$/i.test(cleaned)) {
+    return cleaned.replace(/\.png$/i, ".webp");
+  }
+
+  return cleaned;
 }

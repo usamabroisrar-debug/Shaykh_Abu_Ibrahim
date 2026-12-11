@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -9,12 +8,11 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getLocalizedHomepageHeroSettings } from "@/services/settings/site-settings.service";
 import styles from "./Hero.module.css";
 
-export async function Hero() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function Hero({ locale = "en" }: { locale?: SiteLocale }) {
   const content = await getLocalizedHomepageHeroSettings(locale);
 
   return (
@@ -90,6 +88,7 @@ export async function Hero() {
               alt={content.imageAlt}
               width={820}
               height={620}
+              sizes="(max-width: 960px) calc(100vw - 32px), 48vw"
               priority
               className={styles.heroImage}
             />

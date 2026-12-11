@@ -4,6 +4,8 @@ import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/cont
 import { buildMetadata } from "@/lib/metadata";
 import { getPublishedBlogBySlug } from "@/services/blog/blog.service";
 
+export const revalidate = 300;
+
 export async function generateMetadata(
   props: PageProps<"/blog/[slug]">
 ): Promise<Metadata> {

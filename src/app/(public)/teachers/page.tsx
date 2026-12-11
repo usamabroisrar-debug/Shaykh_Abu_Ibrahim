@@ -1,6 +1,8 @@
 import { TeachersPage } from "@/components/public/teachers/TeachersPage";
 import { buildMetadata } from "@/lib/metadata";
 
+export const revalidate = 300;
+
 export const metadata = buildMetadata({
   title: "Teachers",
   description:

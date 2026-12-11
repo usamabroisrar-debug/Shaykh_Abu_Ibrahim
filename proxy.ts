@@ -49,6 +49,23 @@ export async function proxy(request: NextRequest) {
     return applySecurityHeaders(NextResponse.redirect(loginUrl));
   }
 
+  const localeCookie = request.cookies.get("site_locale")?.value;
+  const isLocalizedRewriteEligible =
+    (request.method === "GET" || request.method === "HEAD") &&
+    (localeCookie === "ur" || localeCookie === "ar") &&
+    (pathname === "/" ||
+      /^\/(about|courses|teachers|books|blog|admission|contact|privacy-policy|terms)(\/[^/]+)?$/.test(
+        pathname
+      ));
+
+  if (isLocalizedRewriteEligible) {
+    const rewriteUrl = new URL(
+      `/locale/${localeCookie}${pathname === "/" ? "" : pathname}${search}`,
+      request.url
+    );
+    return applySecurityHeaders(NextResponse.rewrite(rewriteUrl));
+  }
+
   const isAuthPage =
     pathname === "/login" ||
     pathname === "/register" ||

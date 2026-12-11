@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,8 +14,7 @@ import {
   resolveLocalizedLines,
   resolveLocalizedRichText,
 } from "@/lib/content-localization";
-import { auth } from "@/lib/auth";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import {
   getPublicCourseBySlug,
   getPublicCourses,
@@ -26,12 +24,11 @@ import styles from "./CourseDetailPage.module.css";
 
 type CourseDetailPageProps = {
   slug: string;
+  locale?: SiteLocale;
 };
 
-export async function CourseDetailPage({ slug }: CourseDetailPageProps) {
-  const locale = getLocaleFromCookies(await cookies());
+export async function CourseDetailPage({ slug, locale = "en" }: CourseDetailPageProps) {
   const course = await getPublicCourseBySlug(slug);
-  const session = await auth();
 
   if (!course) {
     notFound();
@@ -114,7 +111,6 @@ export async function CourseDetailPage({ slug }: CourseDetailPageProps) {
             <div className={styles.actions}>
               <EnrollmentButton
                 courseSlug={course.slug}
-                isAuthenticated={Boolean(session?.user?.id)}
               />
               <Button href="/courses" variant="outline">
                 {copy.back}
@@ -129,6 +125,8 @@ export async function CourseDetailPage({ slug }: CourseDetailPageProps) {
                 alt={resolveLocalizedInlineText(course.title, locale)}
                 width={900}
                 height={620}
+                sizes="(max-width: 960px) calc(100vw - 32px), 420px"
+                priority
                 className={styles.coverImage}
               />
             </div>

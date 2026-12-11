@@ -6,18 +6,25 @@ import { LearningJourney } from "@/components/home/learningJourney/LearningJourn
 import { PricingPlans } from "@/components/home/pricingPlans/PricingPlans";
 import { FAQ } from "@/components/home/faq/FAQ";
 import { CTA } from "@/components/home/cta/CTA";
+import type { SiteLocale } from "@/lib/locale";
 
-export default function HomePage() {
+export const revalidate = 300;
+
+export function HomePageContent({ locale = "en" }: { locale?: SiteLocale }) {
   return (
     <>
-      <Hero />
-      <Statistics />
-      <CoursesSection />
-      <WhyChooseUs />
-      <LearningJourney />
-      <PricingPlans />
-      <FAQ />
-      <CTA />
+      <Hero locale={locale} />
+      <Statistics locale={locale} />
+      <CoursesSection locale={locale} />
+      <WhyChooseUs locale={locale} />
+      <LearningJourney locale={locale} />
+      <PricingPlans locale={locale} />
+      <FAQ locale={locale} />
+      <CTA locale={locale} />
     </>
   );
+}
+
+export default function HomePage() {
+  return <HomePageContent locale="en" />;
 }

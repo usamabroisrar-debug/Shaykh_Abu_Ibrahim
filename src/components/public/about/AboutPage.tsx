@@ -1,8 +1,7 @@
-import { cookies } from "next/headers";
 import { Award, BookOpenText, Globe2, HeartHandshake } from "lucide-react";
 import { Card, Container, Section, SectionTitle } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import styles from "./AboutPage.module.css";
 
 const values = [
@@ -32,8 +31,7 @@ const values = [
   },
 ];
 
-export async function AboutPage() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function AboutPage({ locale = "en" }: { locale?: SiteLocale }) {
   const copy = {
     en: {
       heroEyebrow: "About The Academy",

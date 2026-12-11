@@ -1,6 +1,8 @@
 import { BlogPage } from "@/components/public/blog/BlogPage";
 import { buildMetadata } from "@/lib/metadata";
 
+export const revalidate = 300;
+
 export const metadata = buildMetadata({
   title: "Islamic Blog",
   description:

@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { Container, Section } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import styles from "./Statistics.module.css";
 
 const trustStripCopy = {
@@ -84,8 +83,7 @@ const trustStripCopy = {
   ],
 } as const;
 
-export async function Statistics() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function Statistics({ locale = "en" }: { locale?: SiteLocale }) {
   const items = trustStripCopy[locale];
 
   return (

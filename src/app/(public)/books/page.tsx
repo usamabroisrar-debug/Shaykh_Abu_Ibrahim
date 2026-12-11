@@ -1,6 +1,8 @@
 import { BooksPage } from "@/components/public/books/BooksPage";
 import { buildMetadata } from "@/lib/metadata";
 
+export const revalidate = 300;
+
 export const metadata = buildMetadata({
   title: "Books And Study Resources",
   description:

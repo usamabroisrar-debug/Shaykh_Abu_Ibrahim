@@ -1,17 +1,16 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Container, Section, SectionTitle } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublicTeacherBySlug, getPublicTeachers } from "@/services/teacher/teacher.service";
 import styles from "./TeacherDetailPage.module.css";
 
 type TeacherDetailPageProps = {
   slug: string;
+  locale?: SiteLocale;
 };
 
-export async function TeacherDetailPage({ slug }: TeacherDetailPageProps) {
-  const locale = getLocaleFromCookies(await cookies());
+export async function TeacherDetailPage({ slug, locale = "en" }: TeacherDetailPageProps) {
   const [teacher, teachers] = await Promise.all([
     getPublicTeacherBySlug(slug),
     getPublicTeachers(),

@@ -1,14 +1,12 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { Card, Container, Section } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublishedBlogs } from "@/services/blog/blog.service";
 import styles from "./BlogPage.module.css";
 
-export async function BlogPage() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function BlogPage({ locale = "en" }: { locale?: SiteLocale }) {
   const blogs = await getPublishedBlogs();
   const copy = {
     en: {

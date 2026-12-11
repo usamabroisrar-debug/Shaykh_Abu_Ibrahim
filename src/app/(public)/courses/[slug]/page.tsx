@@ -3,6 +3,8 @@ import { CourseDetailPage } from "@/components/public/courses/CourseDetailPage";
 import { buildMetadata } from "@/lib/metadata";
 import { getPublicCourseBySlug } from "@/services/course/course.service";
 
+export const revalidate = 300;
+
 export async function generateMetadata(
   props: PageProps<"/courses/[slug]">
 ): Promise<Metadata> {

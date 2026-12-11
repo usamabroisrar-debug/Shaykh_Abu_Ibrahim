@@ -130,6 +130,7 @@ export function CourseCard({ course, locale }: CourseCardProps) {
           alt={title}
           width={720}
           height={420}
+          sizes="(max-width: 768px) calc(100vw - 32px), (max-width: 1120px) 48vw, 360px"
           className={styles.image}
         />
       </div>
