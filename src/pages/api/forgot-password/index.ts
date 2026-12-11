@@ -1,7 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "@/lib/mailer";
-import { checkRateLimit, getClientIp, logSecurityEvent } from "@/lib/security";
+import {
+  checkRateLimit,
+  getClientIp,
+  hashClientIdentifier,
+  logSecurityEvent,
+} from "@/lib/security";
 import { createPasswordResetToken } from "@/services/auth/auth.service";
 
 const forgotPasswordSchema = z.object({
@@ -19,8 +24,10 @@ export default async function handler(
     return response.status(405).json({ message: "Method not allowed." });
   }
 
-  const ip = getClientIp(request.headers, request.socket?.remoteAddress);
-  const rateCheck = checkRateLimit(`forgot-password:${ip}`, 5, 15 * 60 * 1000);
+  const clientHash = hashClientIdentifier(
+    getClientIp(request.headers, request.socket?.remoteAddress)
+  );
+  const rateCheck = await checkRateLimit(`forgot-password:${clientHash}`, 5, 15 * 60 * 1000);
 
   if (!rateCheck.allowed) {
     response.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
@@ -50,7 +57,6 @@ export default async function handler(
       logSecurityEvent({
         action: "auth.forgot_password",
         outcome: "SUCCESS",
-        ip,
       });
     }
 

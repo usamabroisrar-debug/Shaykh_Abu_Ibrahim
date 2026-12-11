@@ -384,6 +384,12 @@ export async function createBookAction(formData: FormData) {
   try {
     const uploadedFile = await saveUploadedFile(bookFile, "books/files");
     const uploadedCover = await saveUploadedFile(coverFile, "books/covers");
+    const fileUrl = uploadedFile?.url || cleanValue(formData.get("fileUrl"));
+    const coverUrl = uploadedCover?.url || cleanValue(formData.get("coverUrl"));
+
+    if ((fileUrl && !isSafeUrl(fileUrl)) || (coverUrl && !isSafeUrl(coverUrl))) {
+      redirect(buildAdminRedirect("error=book-create-failed", view));
+    }
 
     await createAdminBook({
       title: storageTitle,
@@ -393,8 +399,8 @@ export async function createBookAction(formData: FormData) {
       pages: Number(formData.get("pages") || 1),
       summary: pickStorageText(summary, summaryUrdu, summaryArabic),
       featuredNote: pickStorageText(featuredNote, featuredNoteUrdu, featuredNoteArabic),
-      fileUrl: uploadedFile?.url || cleanValue(formData.get("fileUrl")),
-      coverUrl: uploadedCover?.url || cleanValue(formData.get("coverUrl")),
+      fileUrl,
+      coverUrl,
       localeContent: {
         title: buildLocaleField(titleParts.en || storageTitle, titleParts.ur, titleParts.ar),
         summary: buildLocaleField(summary, summaryUrdu, summaryArabic),
@@ -449,6 +455,12 @@ export async function updateBookAction(formData: FormData) {
     const summary =
       pickStorageText(summaryParts.en, summaryParts.ur, summaryParts.ar) ||
       (storageTitle ? `Study resource for ${storageTitle}.` : "Study resource for academy students.");
+    const fileUrl = uploadedFile?.url || cleanValue(formData.get("fileUrl"));
+    const coverUrl = uploadedCover?.url || cleanValue(formData.get("coverUrl"));
+
+    if ((fileUrl && !isSafeUrl(fileUrl)) || (coverUrl && !isSafeUrl(coverUrl))) {
+      redirect(buildAdminRedirect("error=book-create-failed", view));
+    }
 
     await updateAdminBook({
       id: cleanValue(formData.get("id")),
@@ -459,8 +471,8 @@ export async function updateBookAction(formData: FormData) {
       pages: Number(formData.get("pages") || 1),
       summary,
       featuredNote: cleanValue(formData.get("featuredNote")),
-      fileUrl: uploadedFile?.url || cleanValue(formData.get("fileUrl")),
-      coverUrl: uploadedCover?.url || cleanValue(formData.get("coverUrl")),
+      fileUrl,
+      coverUrl,
       localeContent: {
         title: buildLocaleField(titleParts.en, titleParts.ur, titleParts.ar),
         summary: buildLocaleField(summaryParts.en || summary, summaryParts.ur, summaryParts.ar),
@@ -488,6 +500,11 @@ export async function saveSiteSettingsAction(formData: FormData) {
   const view = "settings";
 
   try {
+    const logoSrc = cleanValue(formData.get("logoSrc")) || "/images/logo-transparent.webp";
+    if (!isSafeUrl(logoSrc)) {
+      redirect(buildAdminRedirect("error=settings-save-failed", view));
+    }
+
     await updateSiteSettings({
       brandName: buildLocaleField(
         cleanValue(formData.get("brandName")),
@@ -509,7 +526,7 @@ export async function saveSiteSettingsAction(formData: FormData) {
         cleanValue(formData.get("footerTextUrdu")),
         cleanValue(formData.get("footerTextArabic"))
       ),
-      logoSrc: cleanValue(formData.get("logoSrc")) || "/images/logo-transparent.webp",
+      logoSrc,
       socials: {
         youtube: cleanValue(formData.get("youtube")),
         facebook: cleanValue(formData.get("facebook")),

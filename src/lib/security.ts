@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 
 type RateLimitBucket = {
   count: number;
@@ -6,7 +9,50 @@ type RateLimitBucket = {
 };
 
 const RATE_LIMIT_MAX_KEYS = 5000;
+const REDIS_TIMEOUT_MS = 1500;
 const rateLimitStore = new Map<string, RateLimitBucket>();
+const upstashLimiters = new Map<string, Ratelimit>();
+let cachedRedis: Redis | null | undefined;
+
+function getUpstashRedis(): Redis | null {
+  if (cachedRedis !== undefined) {
+    return cachedRedis;
+  }
+
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+  if (!url || !token) {
+    cachedRedis = null;
+    return null;
+  }
+
+  cachedRedis = new Redis({ url, token });
+  return cachedRedis;
+}
+
+function getUpstashLimiter(limit: number, windowMs: number): Ratelimit | null {
+  const redis = getUpstashRedis();
+  if (!redis) {
+    return null;
+  }
+
+  const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
+  const cacheKey = `${limit}:${windowSeconds}`;
+  let limiter = upstashLimiters.get(cacheKey);
+
+  if (!limiter) {
+    limiter = new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
+      prefix: "shaykh-rl",
+      analytics: false,
+    });
+    upstashLimiters.set(cacheKey, limiter);
+  }
+
+  return limiter;
+}
 
 function pruneRateLimitStore(now: number) {
   if (rateLimitStore.size < RATE_LIMIT_MAX_KEYS) {
@@ -27,11 +73,7 @@ function pruneRateLimitStore(now: number) {
   }
 }
 
-export function checkRateLimit(
-  key: string,
-  limit: number,
-  windowMs: number
-): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
+function checkInMemoryRateLimit(key: string, limit: number, windowMs: number) {
   const now = Date.now();
   pruneRateLimitStore(now);
 
@@ -42,6 +84,7 @@ export function checkRateLimit(
       allowed: true,
       remaining: Math.max(0, limit - 1),
       retryAfterSeconds: Math.ceil(windowMs / 1000),
+      provider: "memory" as const,
     };
   }
 
@@ -50,6 +93,7 @@ export function checkRateLimit(
       allowed: false,
       remaining: 0,
       retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+      provider: "memory" as const,
     };
   }
 
@@ -58,42 +102,127 @@ export function checkRateLimit(
     allowed: true,
     remaining: Math.max(0, limit - existing.count),
     retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    provider: "memory" as const,
   };
+}
+
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<{
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+  provider: "upstash" | "memory";
+}> {
+  const limiter = getUpstashLimiter(limit, windowMs);
+
+  if (limiter) {
+    try {
+      const result = await Promise.race([
+        limiter.limit(key),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("UPSTASH_TIMEOUT")), REDIS_TIMEOUT_MS)
+        ),
+      ]);
+
+      return {
+        allowed: result.success,
+        remaining: result.remaining,
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil((result.reset - Date.now()) / 1000)
+        ),
+        provider: "upstash",
+      };
+    } catch {
+      console.warn(
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          scope: "security",
+          action: "rate_limit.fallback",
+          outcome: "ERROR",
+          detail: "redis_unavailable_using_memory_fallback",
+        })
+      );
+    }
+  }
+
+  return checkInMemoryRateLimit(key, limit, windowMs);
 }
 
 export function resetRateLimitStoreForTests() {
   rateLimitStore.clear();
+  upstashLimiters.clear();
+  cachedRedis = undefined;
+}
+
+function readHeaderValue(
+  headers: Headers | IncomingHttpHeaders | Record<string, unknown> | undefined,
+  name: string
+): string | null {
+  if (!headers) {
+    return null;
+  }
+
+  const raw =
+    headers instanceof Headers
+      ? headers.get(name)
+      : (headers as Record<string, unknown>)[name];
+
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.trim();
+  }
+
+  if (Array.isArray(raw) && typeof raw[0] === "string" && raw[0].trim()) {
+    return raw[0].trim();
+  }
+
+  return null;
 }
 
 export function getClientIp(
-  headers: Headers | IncomingHttpHeaders | undefined,
+  headers: Headers | IncomingHttpHeaders | Record<string, unknown> | undefined,
   remoteAddress?: string | null
 ): string {
-  if (!headers) {
-    return remoteAddress || "unknown";
+  // Prefer platform-verified edge headers over spoofable x-forwarded-for.
+  const vercelIp = readHeaderValue(headers, "x-vercel-forwarded-for");
+  if (vercelIp) {
+    return vercelIp.split(",")[0].trim();
   }
 
-  const forwarded =
-    headers instanceof Headers
-      ? headers.get("x-forwarded-for")
-      : headers["x-forwarded-for"];
-
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
+  const realIp = readHeaderValue(headers, "x-real-ip");
+  if (realIp) {
+    return realIp;
   }
 
-  if (Array.isArray(forwarded) && forwarded[0]) {
-    return forwarded[0].split(",")[0].trim();
+  const cfIp = readHeaderValue(headers, "cf-connecting-ip");
+  if (cfIp) {
+    return cfIp;
   }
 
-  const realIp =
-    headers instanceof Headers ? headers.get("x-real-ip") : headers["x-real-ip"];
+  if (remoteAddress && remoteAddress !== "::1" && remoteAddress !== "127.0.0.1") {
+    return remoteAddress;
+  }
 
-  if (typeof realIp === "string" && realIp.trim()) {
-    return realIp.trim();
+  const forwarded = readHeaderValue(headers, "x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
 
   return remoteAddress || "unknown";
+}
+
+export function hashClientIdentifier(identifier: string): string {
+  const salt = process.env.NEXTAUTH_SECRET || "local-rate-limit-salt";
+  return createHash("sha256").update(`${salt}:${identifier}`).digest("hex").slice(0, 16);
 }
 
 export function isSafeUrl(value: string | null | undefined): boolean {
@@ -141,7 +270,6 @@ export function logSecurityEvent(event: {
   actorRole?: string | null;
   targetType?: string;
   targetId?: string;
-  ip?: string;
   detail?: string;
 }) {
   const entry = {

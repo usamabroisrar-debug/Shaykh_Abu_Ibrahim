@@ -2,7 +2,11 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { checkRateLimit, getClientIp } from "@/lib/security";
+import {
+  checkRateLimit,
+  getClientIp,
+  hashClientIdentifier,
+} from "@/lib/security";
 import { createContactSubmission } from "@/services/contact/contact.service";
 
 const contactSchema = z.object({
@@ -21,8 +25,10 @@ export default async function handler(
     return response.status(405).json({ message: "Method not allowed." });
   }
 
-  const ip = getClientIp(request.headers, request.socket?.remoteAddress);
-  const rateCheck = checkRateLimit(`contact:${ip}`, 10, 15 * 60 * 1000);
+  const clientHash = hashClientIdentifier(
+    getClientIp(request.headers, request.socket?.remoteAddress)
+  );
+  const rateCheck = await checkRateLimit(`contact:${clientHash}`, 10, 15 * 60 * 1000);
   if (!rateCheck.allowed) {
     response.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
     return response.status(429).json({

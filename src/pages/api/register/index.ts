@@ -1,6 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { checkRateLimit, getClientIp, logSecurityEvent } from "@/lib/security";
+import {
+  checkRateLimit,
+  getClientIp,
+  hashClientIdentifier,
+  logSecurityEvent,
+} from "@/lib/security";
 import { registerUser } from "@/services/auth/auth.service";
 
 const optionalText = z.preprocess(
@@ -27,8 +32,10 @@ export default async function handler(
     return response.status(405).json({ message: "Method not allowed." });
   }
 
-  const ip = getClientIp(request.headers, request.socket?.remoteAddress);
-  const rateCheck = checkRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);
+  const clientHash = hashClientIdentifier(
+    getClientIp(request.headers, request.socket?.remoteAddress)
+  );
+  const rateCheck = await checkRateLimit(`register:${clientHash}`, 10, 15 * 60 * 1000);
 
   if (!rateCheck.allowed) {
     response.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
@@ -45,7 +52,6 @@ export default async function handler(
       logSecurityEvent({
         action: "auth.register",
         outcome: "DENIED",
-        ip,
         detail: `forbidden_role_${requestedRole}`,
       });
 
@@ -70,7 +76,6 @@ export default async function handler(
       outcome: "SUCCESS",
       actorId: user.id,
       actorRole: user.role,
-      ip,
     });
 
     return response.status(201).json({

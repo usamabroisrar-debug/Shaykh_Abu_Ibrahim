@@ -33,7 +33,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Invalid webhook event." }, { status: 400 });
   }
 
-  await handleStripeWebhookEvent(event);
-
-  return NextResponse.json({ received: true });
+  try {
+    const result = await handleStripeWebhookEvent(event);
+    return NextResponse.json({ received: true, duplicate: result.duplicate });
+  } catch {
+    return NextResponse.json({ message: "Webhook processing failed." }, { status: 500 });
+  }
 }

@@ -2,7 +2,12 @@ import { compare } from "bcrypt";
 import { getServerSession, type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { loginSchema } from "@/schemas/auth.schema";
-import { checkRateLimit, logSecurityEvent } from "@/lib/security";
+import {
+  checkRateLimit,
+  getClientIp,
+  hashClientIdentifier,
+  logSecurityEvent,
+} from "@/lib/security";
 import { getUserByEmail } from "@/services/auth/auth.service";
 
 export function getDashboardPath(role?: string | null) {
@@ -68,18 +73,13 @@ export const authOptions: NextAuthOptions = {
         const email = parsed.data.email.trim().toLowerCase();
         const password = parsed.data.password;
 
-        const forwarded = req?.headers?.["x-forwarded-for"];
-        const ip =
-          typeof forwarded === "string"
-            ? forwarded.split(",")[0].trim()
-            : "unknown";
-        const rateCheck = checkRateLimit(`login:${ip}:${email}`, 10, 15 * 60 * 1000);
+        const clientHash = hashClientIdentifier(getClientIp(req?.headers));
+        const rateCheck = await checkRateLimit(`login:${clientHash}:${email}`, 10, 15 * 60 * 1000);
 
         if (!rateCheck.allowed) {
           logSecurityEvent({
             action: "auth.login",
             outcome: "DENIED",
-            ip,
             detail: "rate_limited",
           });
           return null;
@@ -91,7 +91,6 @@ export const authOptions: NextAuthOptions = {
           logSecurityEvent({
             action: "auth.login",
             outcome: "DENIED",
-            ip,
             detail: "invalid_credentials",
           });
           return null;
@@ -105,7 +104,6 @@ export const authOptions: NextAuthOptions = {
             outcome: "DENIED",
             actorId: user.id,
             actorRole: user.role,
-            ip,
             detail: "invalid_password",
           });
           return null;
@@ -116,7 +114,6 @@ export const authOptions: NextAuthOptions = {
           outcome: "SUCCESS",
           actorId: user.id,
           actorRole: user.role,
-          ip,
         });
 
         return {
