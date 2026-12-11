@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { auth } from "@/lib/auth";
 import { getInlineLanguageLabelValues } from "@/lib/content-localization";
 import { prisma } from "@/lib/prisma";
@@ -192,6 +192,7 @@ export async function createBlogAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/blog");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=blog-created", view));
 }
 
@@ -208,6 +209,7 @@ export async function deleteBlogAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/blog");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=blog-deleted", view));
 }
 
@@ -245,6 +247,7 @@ export async function updateBlogAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/blog");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=blog-created", view));
 }
 
@@ -296,6 +299,7 @@ export async function createCourseAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/courses");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=course-created", view));
 }
 
@@ -321,6 +325,7 @@ export async function deleteCourseAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/courses");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=course-deleted", view));
 }
 
@@ -357,6 +362,7 @@ export async function updateCourseAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/courses");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=course-created", view));
 }
 
@@ -419,6 +425,7 @@ export async function createBookAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/books");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=book-created", view));
 }
 
@@ -435,6 +442,7 @@ export async function deleteBookAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/books");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=book-deleted", view));
 }
 
@@ -492,6 +500,7 @@ export async function updateBookAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/books");
   revalidatePath("/admin");
+  updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=book-created", view));
 }
 

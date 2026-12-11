@@ -49,7 +49,7 @@ const getCachedSearchCatalog = unstable_cache(
     return { courses, teachers, books, blogs };
   },
   ["public-search-catalog"],
-  { revalidate: 120 }
+  { revalidate: 120, tags: ["public-search-catalog"] }
 );
 
 export async function searchSiteContent(rawQuery: string) {
