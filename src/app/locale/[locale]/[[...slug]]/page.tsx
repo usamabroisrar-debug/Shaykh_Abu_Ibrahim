@@ -31,52 +31,69 @@ export default async function LocalizedPublicRoute({
 
   const resolvedLocale = locale as SiteLocale;
   const [section, itemSlug] = slug;
+  let content: React.ReactNode = null;
 
   if (!section) {
-    return <HomePageContent locale={resolvedLocale} />;
-  }
-
-  if (slug.length === 1) {
+    content = <HomePageContent locale={resolvedLocale} />;
+  } else if (slug.length === 1) {
     switch (section) {
       case "about":
-        return <AboutPage locale={resolvedLocale} />;
+        content = <AboutPage locale={resolvedLocale} />;
+        break;
       case "courses":
-        return <CoursesPage locale={resolvedLocale} />;
+        content = <CoursesPage locale={resolvedLocale} />;
+        break;
       case "teachers":
-        return <TeachersPage locale={resolvedLocale} />;
+        content = <TeachersPage locale={resolvedLocale} />;
+        break;
       case "books":
-        return <BooksPage locale={resolvedLocale} />;
+        content = <BooksPage locale={resolvedLocale} />;
+        break;
       case "blog":
-        return <BlogPage locale={resolvedLocale} />;
+        content = <BlogPage locale={resolvedLocale} />;
+        break;
       case "admission":
-        return <AdmissionPageContent locale={resolvedLocale} />;
+        content = <AdmissionPageContent locale={resolvedLocale} />;
+        break;
       case "contact":
-        return <ContactPage locale={resolvedLocale} />;
+        content = <ContactPage locale={resolvedLocale} />;
+        break;
       case "privacy-policy":
-        return <PrivacyPolicyContent locale={resolvedLocale} />;
+        content = <PrivacyPolicyContent locale={resolvedLocale} />;
+        break;
       case "disclaimer":
-        return <DisclaimerContent locale={resolvedLocale} />;
+        content = <DisclaimerContent locale={resolvedLocale} />;
+        break;
       case "terms":
-        return <TermsContent locale={resolvedLocale} />;
+        content = <TermsContent locale={resolvedLocale} />;
+        break;
       default:
         notFound();
     }
-  }
-
-  if (slug.length === 2 && itemSlug) {
+  } else if (slug.length === 2 && itemSlug) {
     switch (section) {
       case "courses":
-        return <CourseDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        content = <CourseDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        break;
       case "teachers":
-        return <TeacherDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        content = <TeacherDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        break;
       case "books":
-        return <BookDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        content = <BookDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        break;
       case "blog":
-        return <BlogDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        content = <BlogDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        break;
       default:
         notFound();
     }
+  } else {
+    notFound();
   }
 
-  notFound();
+  return (
+    <div dir="rtl" lang={resolvedLocale}>
+      {content}
+    </div>
+  );
 }
