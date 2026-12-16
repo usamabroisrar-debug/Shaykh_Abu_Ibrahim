@@ -49,9 +49,9 @@
 }
 
 .copyButton {
-  background: #ffffff;
-  color: #0f4c3a;
-  border: 1px solid rgba(15, 76, 58, 0.25);
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--border);
 }
 
 .copyButton:hover {

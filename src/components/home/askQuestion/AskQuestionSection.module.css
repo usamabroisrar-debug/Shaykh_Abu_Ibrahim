@@ -30,7 +30,7 @@
 .infoItem strong {
   display: block;
   margin-bottom: 4px;
-  color: var(--secondary);
+  color: var(--text);
 }
 
 .infoItem span {
@@ -57,7 +57,7 @@
 .field label {
   font-size: 0.92rem;
   font-weight: 600;
-  color: var(--secondary);
+  color: var(--text);
 }
 
 .field input,
@@ -70,7 +70,12 @@
   padding: 11px 14px;
   font-size: 0.96rem;
   background: var(--surface-soft);
-  color: var(--secondary);
+  color: var(--text);
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--text-muted);
 }
 
 .field textarea {

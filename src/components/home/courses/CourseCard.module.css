@@ -86,7 +86,7 @@
   position: relative;
   z-index: 1;
   margin-top: 8px;
-  color: var(--primary-dark);
+  color: var(--ink-emerald);
   font-size: 1.35rem;
   font-weight: 650;
 }
@@ -167,7 +167,7 @@
   padding: 0 16px;
   border-radius: 999px;
   background: var(--gradient-gold);
-  color: var(--secondary);
+  color: #0f172a;
   font-size: 0.86rem;
   font-weight: 650;
   text-decoration: none;

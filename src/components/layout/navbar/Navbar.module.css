@@ -52,7 +52,7 @@
   font-family: var(--heading-font);
   font-size: 1.18rem;
   font-weight: 700;
-  color: var(--primary-dark);
+  color: var(--ink-emerald);
   line-height: 1.1;
 }
 
@@ -147,7 +147,7 @@
   padding: 0 20px;
   border-radius: 15px;
   background: var(--gradient-gold);
-  color: var(--secondary);
+  color: #0f172a;
   font-family: var(--body-font);
   display: inline-flex;
   align-items: center;

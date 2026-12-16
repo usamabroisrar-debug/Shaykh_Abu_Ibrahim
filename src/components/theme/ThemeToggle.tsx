@@ -11,10 +11,21 @@ type ThemeToggleProps = {
 };
 
 export function ThemeToggle({ activeTheme, className }: ThemeToggleProps) {
-  const [theme, setTheme] = useState(activeTheme);
+  const [theme, setTheme] = useState<SiteTheme>(() => {
+    if (typeof document !== "undefined") {
+      return document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : "light";
+    }
+    return activeTheme;
+  });
 
   function toggleTheme() {
-    const nextTheme: SiteTheme = theme === "dark" ? "light" : "dark";
+    const current =
+      document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : "light";
+    const nextTheme: SiteTheme = current === "dark" ? "light" : "dark";
     document.cookie = `${themeCookieName}=${nextTheme}; path=/; max-age=31536000; samesite=lax`;
     document.documentElement.setAttribute("data-theme", nextTheme);
     setTheme(nextTheme);

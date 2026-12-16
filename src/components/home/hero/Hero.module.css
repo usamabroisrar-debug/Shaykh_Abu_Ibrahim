@@ -180,7 +180,7 @@
 
 .primaryButton {
   background: var(--gradient-gold);
-  color: var(--secondary);
+  color: #0f172a;
   box-shadow: var(--shadow-gold);
 }
 
