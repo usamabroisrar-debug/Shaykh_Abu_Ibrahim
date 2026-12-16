@@ -55,12 +55,12 @@
   --white: #ffffff;
   --black: #000000;
 
-  --background: #f8fafc;
+  --background: #faf8f3;
   --surface: #ffffff;
-  --surface-soft: #f1f5f9;
+  --surface-soft: #f3efe6;
   --surface-dark: #020617;
 
-  --border: #e2e8f0;
+  --border: #e5dfd2;
   --border-dark: rgba(15, 23, 42, 0.12);
   --border-light: rgba(255, 255, 255, 0.14);
 
@@ -130,6 +130,7 @@
     "Noto Nastaliq Urdu",
     "Noto Naskh Arabic",
     serif;
+  --font-urdu: var(--urdu-font);
 }
 
 /* ==========================

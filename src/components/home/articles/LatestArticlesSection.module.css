@@ -25,12 +25,18 @@
 .card {
   display: flex;
   flex-direction: column;
+  height: 100%;
   overflow: hidden;
   border-radius: 22px;
   border: 1px solid rgba(6, 95, 70, 0.12);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.urduText {
+  font-family: var(--urdu-font), serif;
+  line-height: 2.05 !important;
 }
 
 .card:hover {
