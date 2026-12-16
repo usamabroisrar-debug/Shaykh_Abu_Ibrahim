@@ -79,7 +79,7 @@ export async function proxy(request: NextRequest) {
   }
 
   for (const [prefix, allowedRoles] of Object.entries(roleAccess)) {
-    if (!pathname.startsWith(prefix)) {
+    if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) {
       continue;
     }
 
