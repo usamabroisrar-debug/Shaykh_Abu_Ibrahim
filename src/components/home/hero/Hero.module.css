@@ -93,12 +93,12 @@
 }
 
 .title {
-  margin: 18px 0 0;
-  max-width: 16.4ch;
+  margin: 16px 0 0;
+  max-width: 18ch;
   font-family: var(--heading-font);
-  font-size: clamp(3rem, 5vw, 5.15rem);
-  line-height: 0.98;
-  letter-spacing: -0.06em;
+  font-size: clamp(2.25rem, 3.8vw, 3.45rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
   font-weight: 700;
   text-wrap: balance;
 }
