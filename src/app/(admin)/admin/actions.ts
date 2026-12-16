@@ -12,6 +12,13 @@ import {
   updateSiteSettings,
 } from "@/services/settings/site-settings.service";
 import {
+  deleteDailyGuidanceSlide,
+  reorderDailyGuidanceSlide,
+  toggleDailyGuidanceSlide,
+  upsertDailyGuidanceSlide,
+  type DailySlideCategory,
+} from "@/services/slider/daily-slider.service";
+import {
   createLiveClassSession,
   updateLiveClassSession,
 } from "@/services/live-class/live-class.service";
@@ -1044,4 +1051,128 @@ export async function createMediaRecordAction(formData: FormData) {
 
   revalidatePath("/admin");
   redirect(buildAdminRedirect("success=media-created", view));
+}
+
+export async function saveDailySlideAction(formData: FormData) {
+  const user = await requireFullAdminAccess();
+  const view = "slider";
+  const id = cleanValue(formData.get("id")) || undefined;
+  const rawCategory = cleanValue(formData.get("category"));
+  const category = (["hadith", "fiqh", "arabic", "reminder"].includes(rawCategory)
+    ? rawCategory
+    : "reminder") as DailySlideCategory;
+  const titleEn = cleanValue(formData.get("titleEn"));
+  const titleUr = cleanValue(formData.get("titleUr"));
+  const titleAr = cleanValue(formData.get("titleAr"));
+  const descriptionEn = cleanValue(formData.get("descriptionEn"));
+  const descriptionUr = cleanValue(formData.get("descriptionUr"));
+  const descriptionAr = cleanValue(formData.get("descriptionAr"));
+  const rawReadMoreUrl = cleanValue(formData.get("readMoreUrl")) || "/courses";
+  const rawImageUrl = cleanValue(formData.get("imageUrl"));
+  const order = Number(formData.get("order") || 99);
+  const active = formData.get("active") === "on";
+  const startsAt = cleanValue(formData.get("startsAt")) || undefined;
+  const endsAt = cleanValue(formData.get("endsAt")) || undefined;
+
+  if (!requireAtLeastOne(titleEn, titleUr, titleAr) || !isSafeUrl(rawReadMoreUrl)) {
+    redirect(buildAdminRedirect("error=slider-save-failed", view));
+  }
+
+  let uploadedImage: Awaited<ReturnType<typeof saveUploadedFile>> = null;
+  try {
+    uploadedImage = await saveUploadedFile(formData.get("slideImageFile"), "slider");
+  } catch {
+    redirect(buildAdminRedirect("error=slider-save-failed", view));
+  }
+
+  const imageUrl = uploadedImage?.url || rawImageUrl || "/images/hero.webp";
+  if (!isSafeUrl(imageUrl)) {
+    redirect(buildAdminRedirect("error=slider-save-failed", view));
+  }
+
+  try {
+    const saved = await upsertDailyGuidanceSlide({
+      id,
+      category,
+      title: { en: titleEn, ur: titleUr, ar: titleAr },
+      description: { en: descriptionEn, ur: descriptionUr, ar: descriptionAr },
+      imageUrl,
+      readMoreUrl: rawReadMoreUrl,
+      order: Number.isFinite(order) ? order : 99,
+      active,
+      startsAt,
+      endsAt,
+    });
+
+    logSecurityEvent({
+      action: "admin.slider_upsert",
+      outcome: "SUCCESS",
+      actorId: user.id,
+      actorRole: user.role,
+      targetType: "slider",
+      targetId: saved.id,
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=slider-save-failed", view));
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  redirect(buildAdminRedirect("success=slider-saved", view));
+}
+
+export async function deleteDailySlideAction(formData: FormData) {
+  const user = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  if (!id) {
+    redirect(buildAdminRedirect("error=slider-delete-failed", "slider"));
+  }
+
+  try {
+    await deleteDailyGuidanceSlide(id);
+    logSecurityEvent({
+      action: "admin.slider_delete",
+      outcome: "SUCCESS",
+      actorId: user.id,
+      actorRole: user.role,
+      targetType: "slider",
+      targetId: id,
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=slider-delete-failed", "slider"));
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  redirect(buildAdminRedirect("success=slider-deleted", "slider"));
+}
+
+export async function toggleDailySlideAction(formData: FormData) {
+  await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const active = cleanValue(formData.get("active")) === "true";
+
+  if (!id) {
+    redirect(buildAdminRedirect("error=slider-save-failed", "slider"));
+  }
+
+  await toggleDailyGuidanceSlide(id, active);
+  revalidatePath("/");
+  revalidatePath("/admin");
+  redirect(buildAdminRedirect("success=slider-saved", "slider"));
+}
+
+export async function reorderDailySlideAction(formData: FormData) {
+  await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const direction = cleanValue(formData.get("direction")) === "up" ? "up" : "down";
+
+  if (!id) {
+    redirect(buildAdminRedirect("error=slider-save-failed", "slider"));
+  }
+
+  await reorderDailyGuidanceSlide(id, direction);
+  revalidatePath("/");
+  revalidatePath("/admin");
+  redirect(buildAdminRedirect("success=slider-saved", "slider"));
 }

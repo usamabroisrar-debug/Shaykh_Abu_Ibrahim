@@ -71,7 +71,7 @@ export function NavLinks({ locale }: NavLinksProps) {
         <MegaMenu locale={locale} />
       </div>
 
-      <Link href="/contact" className={styles.link}>
+      <Link href="/#ask-question" className={styles.link}>
         {copy.askQuestion}
       </Link>
       <Link href="/about" className={styles.link}>

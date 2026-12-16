@@ -20,6 +20,7 @@ import {
   getPublicCourses,
 } from "@/services/course/course.service";
 import { getCourseImagePath } from "@/utils/course-image";
+import { buildCourseWhatsAppUrl } from "@/utils/whatsapp";
 import styles from "./CourseDetailPage.module.css";
 
 type CourseDetailPageProps = {
@@ -112,6 +113,16 @@ export async function CourseDetailPage({ slug, locale = "en" }: CourseDetailPage
               <EnrollmentButton
                 courseSlug={course.slug}
               />
+              <Button
+                href={buildCourseWhatsAppUrl(resolveLocalizedInlineText(course.title, "en"))}
+                variant="secondary"
+              >
+                {locale === "ur"
+                  ? "واٹس ایپ پر داخلہ لیں"
+                  : locale === "ar"
+                    ? "التسجيل عبر واتساب"
+                    : "Enroll via WhatsApp"}
+              </Button>
               <Button href="/courses" variant="outline">
                 {copy.back}
               </Button>

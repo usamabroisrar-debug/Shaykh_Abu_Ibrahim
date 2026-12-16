@@ -90,7 +90,7 @@ export function MobileMenu({
     { label: copy.urduArticles, href: "/blog?lang=ur" },
     { label: copy.englishArticles, href: "/blog?lang=en" },
     { label: copy.courses, href: "/courses" },
-    { label: copy.askQuestion, href: "/contact" },
+    { label: copy.askQuestion, href: "/#ask-question" },
     { label: copy.about, href: "/about" },
     { label: copy.books, href: "/books" },
     { label: copy.admission, href: "/admission" },
