@@ -124,7 +124,13 @@ export function CourseCard({ course, locale }: CourseCardProps) {
   const priceLabel = course.price === 0 ? copy.free : `$${course.price.toFixed(0)}`;
 
   const englishTitle = resolveText(course.title, "en", resolveLocalizedInlineText);
-  const whatsappEnrollUrl = buildCourseWhatsAppUrl(englishTitle);
+  const customWhatsappMessage = course.whatsappMessage
+    ? resolveText(course.whatsappMessage, locale, resolveLocalizedRichText)
+    : "";
+  const whatsappEnrollUrl = buildCourseWhatsAppUrl(
+    englishTitle,
+    customWhatsappMessage
+  );
   const whatsappLabel =
     locale === "ur"
       ? "واٹس ایپ داخلہ"

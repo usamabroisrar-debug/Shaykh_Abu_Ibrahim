@@ -10,18 +10,22 @@ import { PricingPlans } from "@/components/home/pricingPlans/PricingPlans";
 import { FAQ } from "@/components/home/faq/FAQ";
 import { CTA } from "@/components/home/cta/CTA";
 import type { SiteLocale } from "@/lib/locale";
+import { getSiteSettings } from "@/services/settings/site-settings.service";
 
 export const revalidate = 300;
 
-export function HomePageContent({ locale = "en" }: { locale?: SiteLocale }) {
+export async function HomePageContent({ locale = "en" }: { locale?: SiteLocale }) {
+  const settings = await getSiteSettings();
+  const sections = settings.homepageSections;
+
   return (
     <>
-      <DailySliderSection locale={locale} />
+      {sections.showSlider ? <DailySliderSection locale={locale} /> : null}
       <Hero locale={locale} />
       <Statistics locale={locale} />
-      <CoursesSection locale={locale} />
-      <LatestArticlesSection locale={locale} />
-      <AskQuestionSection locale={locale} />
+      {sections.showCourses ? <CoursesSection locale={locale} /> : null}
+      {sections.showArticles ? <LatestArticlesSection locale={locale} /> : null}
+      {sections.showAskQuestion ? <AskQuestionSection locale={locale} /> : null}
       <WhyChooseUs locale={locale} />
       <LearningJourney locale={locale} />
       <PricingPlans locale={locale} />

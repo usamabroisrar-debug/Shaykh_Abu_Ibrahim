@@ -1,8 +1,13 @@
 export const ACADEMY_WHATSAPP_DIGITS = "923003454863";
 
-export function buildCourseWhatsAppUrl(courseName: string) {
+export function buildCourseWhatsAppUrl(
+  courseName: string,
+  customMessage?: string
+) {
   const cleanTitle = courseName.trim() || "Online Islamic Course";
-  const text = `Assalamu Alaikum, I am interested in enrolling in ${cleanTitle}. Please share the details.`;
+  const text =
+    customMessage?.trim() ||
+    `Assalamu Alaikum, I am interested in enrolling in ${cleanTitle}. Please share the details.`;
   return `https://wa.me/${ACADEMY_WHATSAPP_DIGITS}?text=${encodeURIComponent(text)}`;
 }
 

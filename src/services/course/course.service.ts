@@ -77,6 +77,9 @@ type CourseLocaleContent = {
   title?: Partial<Record<"en" | "ur" | "ar", string>>;
   description?: Partial<Record<"en" | "ur" | "ar", string>>;
   content?: Partial<Record<"en" | "ur" | "ar", string>>;
+  image?: string;
+  order?: number;
+  whatsappMessage?: Partial<Record<"en" | "ur" | "ar", string>>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -122,8 +125,21 @@ function toPublicCourseFromDb(course: {
   const localizedTitle = resolveLocaleBucket(localeContent.title, course.title);
   const localizedDescription = resolveLocaleBucket(localeContent.description, course.description);
   const localizedContent = resolveLocaleBucket(localeContent.content, course.content);
+  const localizedWhatsappMessage = resolveLocaleBucket(
+    localeContent.whatsappMessage,
+    undefined
+  );
   const category = inferCourseCategory(course.title);
-  const image = categoryImageMap[category];
+  const customImage =
+    typeof localeContent.image === "string" && localeContent.image.trim()
+      ? localeContent.image.trim()
+      : "";
+  const image = customImage || categoryImageMap[category];
+  const displayOrder =
+    typeof localeContent.order === "number" &&
+    Number.isFinite(localeContent.order)
+      ? localeContent.order
+      : 999;
   const description =
     (typeof localizedDescription === "string" ? localizedDescription : localizedDescription.en) ||
     `${course.title} built for students who want structured Islamic learning with clear progress.`;
@@ -135,6 +151,7 @@ function toPublicCourseFromDb(course: {
     shortDescription: description,
     description,
     rawDescription: localizedDescription || undefined,
+    whatsappMessage: localizedWhatsappMessage || undefined,
     image,
     banner: image,
     thumbnail: image,
@@ -158,7 +175,7 @@ function toPublicCourseFromDb(course: {
     featured: course.featured,
     isPopular: course.featured,
     isTrending: false,
-    order: 999,
+    order: displayOrder,
     tags: [category, "Islamic Learning", "Online Course"],
     teacher: {
       name: normalizeInstructorName(course.teacher?.name),
@@ -700,6 +717,31 @@ export async function getAdminCourses() {
   }
 }
 
+async function ensureUniqueCourseSlug(rawSlug: string, excludeId?: string) {
+  const base = normalizeSlug(rawSlug) || `course-${Date.now().toString(36)}`;
+  let candidate = base;
+  let counter = 2;
+
+  while (counter <= 50) {
+    const existing = await prisma.course.findFirst({
+      where: {
+        slug: candidate,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return candidate;
+    }
+
+    candidate = `${base}-${counter}`;
+    counter += 1;
+  }
+
+  return `${base}-${Date.now().toString(36)}`;
+}
+
 export async function createAdminCourse(input: {
   title: string;
   slug?: string;
@@ -713,11 +755,12 @@ export async function createAdminCourse(input: {
   price?: number;
 }) {
   const title = input.title.trim();
+  const slug = await ensureUniqueCourseSlug(input.slug?.trim() || title);
 
   return prisma.course.create({
     data: {
       title,
-      slug: normalizeSlug(input.slug?.trim() || title),
+      slug,
       description: input.description.trim(),
       content: input.content?.trim() || null,
       localeContent: input.localeContent,
@@ -747,6 +790,10 @@ export async function updateAdminCourse(input: {
   price?: number;
 }) {
   const title = input.title.trim();
+  const slug = await ensureUniqueCourseSlug(
+    input.slug?.trim() || title,
+    input.id
+  );
 
   return prisma.course.update({
     where: {
@@ -754,7 +801,7 @@ export async function updateAdminCourse(input: {
     },
     data: {
       title,
-      slug: normalizeSlug(input.slug?.trim() || title),
+      slug,
       description: input.description.trim(),
       content: input.content?.trim() || null,
       localeContent: input.localeContent,

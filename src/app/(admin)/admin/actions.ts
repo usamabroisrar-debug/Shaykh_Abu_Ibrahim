@@ -370,6 +370,10 @@ export async function createCourseAction(formData: FormData) {
   const content = cleanValue(formData.get("content"));
   const contentUrdu = cleanValue(formData.get("contentUrdu"));
   const contentArabic = cleanValue(formData.get("contentArabic"));
+  const whatsappMessage = cleanValue(formData.get("whatsappMessage"));
+  const whatsappMessageUrdu = cleanValue(formData.get("whatsappMessageUrdu"));
+  const displayOrderRaw = cleanValue(formData.get("displayOrder"));
+  const displayOrder = displayOrderRaw ? Number(displayOrderRaw) : undefined;
 
   if (
     !requireAtLeastOne(title, titleUrdu, titleArabic) ||
@@ -377,6 +381,22 @@ export async function createCourseAction(formData: FormData) {
     !requireAtLeastOne(content, contentUrdu, contentArabic)
   ) {
     redirect(buildAdminRedirect("error=course-create-failed", view));
+  }
+
+  let courseImage = "";
+  const imageFile = formData.get("imageFile");
+  const imageUrl = cleanValue(formData.get("imageUrl"));
+  if (imageFile instanceof File && imageFile.size > 0) {
+    const saved = await saveUploadedFile(imageFile, "courses").catch(() => null);
+    if (!saved) {
+      redirect(buildAdminRedirect("error=course-create-failed", view));
+    }
+    courseImage = saved.url;
+  } else if (imageUrl) {
+    if (!isSafeUrl(imageUrl)) {
+      redirect(buildAdminRedirect("error=course-create-failed", view));
+    }
+    courseImage = imageUrl;
   }
 
   try {
@@ -389,6 +409,12 @@ export async function createCourseAction(formData: FormData) {
         title: buildLocaleField(title, titleUrdu, titleArabic),
         description: buildLocaleField(description, descriptionUrdu, descriptionArabic),
         content: buildLocaleField(content, contentUrdu, contentArabic),
+        image: courseImage || undefined,
+        order:
+          typeof displayOrder === "number" && Number.isFinite(displayOrder)
+            ? displayOrder
+            : undefined,
+        whatsappMessage: buildLocaleField(whatsappMessage, whatsappMessageUrdu, ""),
       },
       level: cleanValue(formData.get("level")),
       duration: cleanValue(formData.get("duration")),
@@ -444,6 +470,25 @@ export async function updateCourseAction(formData: FormData) {
     const titleParts = readLocaleInputs(formData, "title");
     const descriptionParts = readLocaleInputs(formData, "description");
     const contentParts = readLocaleInputs(formData, "content");
+    const whatsappParts = readLocaleInputs(formData, "whatsappMessage");
+    const displayOrderRaw = cleanValue(formData.get("displayOrder"));
+    const displayOrder = displayOrderRaw ? Number(displayOrderRaw) : undefined;
+
+    let courseImage = cleanValue(formData.get("existingImage"));
+    const imageFile = formData.get("imageFile");
+    const imageUrl = cleanValue(formData.get("imageUrl"));
+    if (imageFile instanceof File && imageFile.size > 0) {
+      const saved = await saveUploadedFile(imageFile, "courses").catch(() => null);
+      if (!saved) {
+        redirect(buildAdminRedirect("error=course-create-failed", view));
+      }
+      courseImage = saved.url;
+    } else if (imageUrl) {
+      if (!isSafeUrl(imageUrl)) {
+        redirect(buildAdminRedirect("error=course-create-failed", view));
+      }
+      courseImage = imageUrl;
+    }
 
     await updateAdminCourse({
       id: cleanValue(formData.get("id")),
@@ -455,12 +500,50 @@ export async function updateCourseAction(formData: FormData) {
         title: buildLocaleField(titleParts.en, titleParts.ur, titleParts.ar),
         description: buildLocaleField(descriptionParts.en, descriptionParts.ur, descriptionParts.ar),
         content: buildLocaleField(contentParts.en, contentParts.ur, contentParts.ar),
+        image: courseImage || undefined,
+        order:
+          typeof displayOrder === "number" && Number.isFinite(displayOrder)
+            ? displayOrder
+            : undefined,
+        whatsappMessage: buildLocaleField(
+          whatsappParts.en,
+          whatsappParts.ur,
+          whatsappParts.ar
+        ),
       },
       level: cleanValue(formData.get("level")),
       duration: cleanValue(formData.get("duration")),
       status: cleanValue(formData.get("status")) as "DRAFT" | "PUBLISHED" | "ARCHIVED",
       featured: formData.get("featured") === "on",
       price: Number(formData.get("price") || 0),
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=course-create-failed", view));
+  }
+
+  revalidatePath("/");
+  revalidatePath("/courses");
+  revalidatePath("/admin");
+  updateTag("public-search-catalog");
+  redirect(buildAdminRedirect("success=course-created", view));
+}
+
+export async function toggleCourseStatusAction(formData: FormData) {
+  await requireAdminAccess();
+  const view = cleanValue(formData.get("view")) || "courses";
+  const id = cleanValue(formData.get("id"));
+  const nextStatus = cleanValue(formData.get("nextStatus")) as
+    | "PUBLISHED"
+    | "DRAFT";
+
+  if (!id || (nextStatus !== "PUBLISHED" && nextStatus !== "DRAFT")) {
+    redirect(buildAdminRedirect("error=course-create-failed", view));
+  }
+
+  try {
+    await prisma.course.update({
+      where: { id },
+      data: { status: nextStatus },
     });
   } catch {
     redirect(buildAdminRedirect("error=course-create-failed", view));
@@ -616,8 +699,18 @@ export async function saveSiteSettingsAction(formData: FormData) {
   const view = "settings";
 
   try {
-    const logoSrc = cleanValue(formData.get("logoSrc")) || "/images/logo-transparent.webp";
-    if (!isSafeUrl(logoSrc)) {
+    let logoSrc =
+      cleanValue(formData.get("logoSrc")) || "/images/logo-transparent.webp";
+    const logoFile = formData.get("logoFile");
+    if (logoFile instanceof File && logoFile.size > 0) {
+      const saved = await saveUploadedFile(logoFile, "branding").catch(
+        () => null
+      );
+      if (!saved) {
+        redirect(buildAdminRedirect("error=settings-save-failed", view));
+      }
+      logoSrc = saved.url;
+    } else if (!isSafeUrl(logoSrc)) {
       redirect(buildAdminRedirect("error=settings-save-failed", view));
     }
 
@@ -643,6 +736,23 @@ export async function saveSiteSettingsAction(formData: FormData) {
         cleanValue(formData.get("footerTextArabic"))
       ),
       logoSrc,
+      contact: {
+        email: cleanValue(formData.get("contactEmail")),
+        phone: cleanValue(formData.get("contactPhone")),
+        whatsappNumber: cleanValue(formData.get("whatsappNumber")),
+        whatsappDisplay: cleanValue(formData.get("whatsappDisplay")),
+      },
+      seo: {
+        defaultTitle: cleanValue(formData.get("seoDefaultTitle")),
+        defaultDescription: cleanValue(formData.get("seoDefaultDescription")),
+        keywords: cleanValue(formData.get("seoKeywords")),
+      },
+      homepageSections: {
+        showSlider: formData.get("showSlider") === "on",
+        showCourses: formData.get("showCourses") === "on",
+        showArticles: formData.get("showArticles") === "on",
+        showAskQuestion: formData.get("showAskQuestion") === "on",
+      },
       socials: {
         youtube: cleanValue(formData.get("youtube")),
         facebook: cleanValue(formData.get("facebook")),
@@ -659,6 +769,34 @@ export async function saveSiteSettingsAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/admin");
   redirect(buildAdminRedirect("success=settings-saved", view));
+}
+
+export async function toggleBlogStatusAction(formData: FormData) {
+  await requireAdminAccess();
+  const view = cleanValue(formData.get("view")) || "blogs";
+  const id = cleanValue(formData.get("id"));
+  const nextStatus = cleanValue(formData.get("nextStatus")) as
+    | "PUBLISHED"
+    | "DRAFT";
+
+  if (!id || (nextStatus !== "PUBLISHED" && nextStatus !== "DRAFT")) {
+    redirect(buildAdminRedirect("error=blog-create-failed", view));
+  }
+
+  try {
+    await prisma.blog.update({
+      where: { id },
+      data: { status: nextStatus },
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=blog-create-failed", view));
+  }
+
+  revalidatePath("/");
+  revalidatePath("/blog");
+  revalidatePath("/admin");
+  updateTag("public-search-catalog");
+  redirect(buildAdminRedirect("success=blog-created", view));
 }
 
 export async function saveHomepageHeroSettingsAction(formData: FormData) {

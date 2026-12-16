@@ -20,6 +20,23 @@ export type SiteSettings = {
   description: LocalizedTextValue;
   footerText: LocalizedTextValue;
   logoSrc: string;
+  contact: {
+    email: string;
+    phone: string;
+    whatsappNumber: string;
+    whatsappDisplay: string;
+  };
+  seo: {
+    defaultTitle: string;
+    defaultDescription: string;
+    keywords: string;
+  };
+  homepageSections: {
+    showSlider: boolean;
+    showCourses: boolean;
+    showArticles: boolean;
+    showAskQuestion: boolean;
+  };
   socials: {
     youtube: string;
     facebook: string;
@@ -77,6 +94,23 @@ const defaultSiteSettings: SiteSettings = {
     "تعلم القرآن والحديث والفقه والتفسير بإرشاد إسلامي ضمن تجربة تعليمية منظمة."
   ),
   logoSrc: "/images/logo-transparent.webp",
+  contact: {
+    email: "",
+    phone: siteConfig.whatsappDisplay,
+    whatsappNumber: siteConfig.whatsappNumber,
+    whatsappDisplay: siteConfig.whatsappDisplay,
+  },
+  seo: {
+    defaultTitle: siteConfig.name,
+    defaultDescription: siteConfig.description,
+    keywords: siteConfig.keywords.join(", "),
+  },
+  homepageSections: {
+    showSlider: true,
+    showCourses: true,
+    showArticles: true,
+    showAskQuestion: true,
+  },
   socials: {
     youtube: siteConfig.socials.youtube,
     facebook: siteConfig.socials.facebook,
