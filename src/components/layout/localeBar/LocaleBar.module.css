@@ -97,31 +97,35 @@
 .languageSelect {
   width: auto;
   min-width: 0;
-  min-height: 24px;
-  padding: 0 24px 0 0;
-  border: none;
-  background: transparent;
-  color: #f8fafc;
+  height: 40px;
+  padding: 0 28px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--text);
   font-family: var(--body-font);
   font-size: 0.84rem;
-  font-weight: 500;
+  font-weight: 600;
+  cursor: pointer;
   transition: var(--transition-fast);
   appearance: none;
 }
 
 .languageSelect:focus {
   outline: none;
+  border-color: var(--primary);
 }
 
 .languageSelect option {
-  color: #0f172a;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .selectIcon {
   position: absolute;
-  right: 4px;
+  inset-inline-end: 9px;
   pointer-events: none;
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--text-light);
 }
 
 :global(body[data-locale="ur"]) .languageSelect {
@@ -134,18 +138,19 @@
 }
 
 .languageSelect:hover {
-  background: rgba(250, 204, 21, 0.12);
-  border-color: rgba(250, 204, 21, 0.38);
+  background: var(--surface);
+  border-color: var(--primary);
 }
 
 .languageSelect:focus {
   outline: none;
-  border-color: rgba(250, 204, 21, 0.44);
-  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.14);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(6, 95, 70, 0.14);
 }
 
 .languageSelect option {
-  color: #0f172a;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .languageSelect:disabled {

@@ -8,6 +8,7 @@ import { siteConfig } from "@/config/site";
 import { getLocaleContent, type SiteLocale } from "@/lib/locale";
 import type { SiteTheme } from "@/lib/theme";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LanguageSwitcher } from "@/components/layout/localeBar/LanguageSwitcher";
 import styles from "./Navbar.module.css";
 import { NavLinks } from "./NavLinks";
 import { SearchBox } from "./SearchBox";
@@ -63,6 +64,15 @@ export function Navbar({
 
           <div className={styles.actions}>
             <SearchBox locale={locale} />
+
+            <LanguageSwitcher
+              activeLocale={locale}
+              labels={{
+                en: getLocaleContent("en").nativeLabel,
+                ur: getLocaleContent("ur").nativeLabel,
+                ar: getLocaleContent("ar").nativeLabel,
+              }}
+            />
 
             <ThemeToggle activeTheme={theme} className={styles.themeToggle} />
 
