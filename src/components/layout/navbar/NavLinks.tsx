@@ -14,36 +14,32 @@ const navLabelsByLocale: Record<
   SiteLocale,
   {
     home: string;
-    urduArticles: string;
-    englishArticles: string;
     courses: string;
-    askQuestion: string;
+    articles: string;
     about: string;
+    contact: string;
   }
 > = {
   en: {
     home: "Home",
-    urduArticles: "Urdu Articles",
-    englishArticles: "English Articles",
-    courses: "Online Courses",
-    askQuestion: "Ask a Question",
+    courses: "Courses",
+    articles: "Articles",
     about: "About",
+    contact: "Contact",
   },
   ur: {
     home: "ہوم",
-    urduArticles: "اردو مضامین",
-    englishArticles: "انگریزی مضامین",
-    courses: "آن لائن کورسز",
-    askQuestion: "سوال پوچھیں",
+    courses: "کورسز",
+    articles: "مضامین",
     about: "تعارف",
+    contact: "رابطہ",
   },
   ar: {
     home: "الرئيسية",
-    urduArticles: "مقالات أردو",
-    englishArticles: "مقالات إنجليزية",
     courses: "الدورات",
-    askQuestion: "اسأل سؤالاً",
+    articles: "المقالات",
     about: "من نحن",
+    contact: "تواصل",
   },
 };
 
@@ -56,12 +52,6 @@ export function NavLinks({ locale }: NavLinksProps) {
       <Link href="/" className={styles.link}>
         {copy.home}
       </Link>
-      <Link href="/blog?lang=ur" className={styles.link}>
-        {copy.urduArticles}
-      </Link>
-      <Link href="/blog?lang=en" className={styles.link}>
-        {copy.englishArticles}
-      </Link>
 
       <div className={styles.dropdown}>
         <Link href="/courses" className={styles.dropdownButton}>
@@ -71,11 +61,17 @@ export function NavLinks({ locale }: NavLinksProps) {
         <MegaMenu locale={locale} />
       </div>
 
-      <Link href="/#ask-question" className={styles.link}>
-        {copy.askQuestion}
+      <Link
+        href={locale === "ur" ? "/blog?lang=ur" : "/blog"}
+        className={styles.link}
+      >
+        {copy.articles}
       </Link>
       <Link href="/about" className={styles.link}>
         {copy.about}
+      </Link>
+      <Link href="/contact" className={styles.link}>
+        {copy.contact}
       </Link>
     </nav>
   );

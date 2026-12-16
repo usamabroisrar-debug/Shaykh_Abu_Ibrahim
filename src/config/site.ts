@@ -1,10 +1,10 @@
 import { getSiteOriginForMetadata } from "@/lib/site-url";
 
 export const siteConfig = {
-  name: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+  name: "Shaykh Abu Ibrahim",
   shortName: "Shaykh Abu Ibrahim",
   description:
-    "Official Islamic educational platform of Al-Shaikh Abu Ibrahim Israr Ahmed — Urdu and English Islamic articles, online Quran & Arabic courses, and scholarly guidance.",
+    "Official Islamic educational platform of Shaykh Abu Ibrahim — Urdu and English Islamic articles, online Quran & Arabic courses, and scholarly guidance.",
   url: getSiteOriginForMetadata(),
   locale: "en_US",
   ogImage: "/images/hero.webp",

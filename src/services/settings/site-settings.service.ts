@@ -74,9 +74,9 @@ function localized(en: string, ur: string, ar: string): LocaleText {
 
 const defaultSiteSettings: SiteSettings = {
   brandName: localized(
-    siteConfig.name,
-    "الشیخ ابو ابراہیم اسرار احمد",
-    "الشيخ أبو إبراهيم إسرار أحمد"
+    "Shaykh Abu Ibrahim",
+    "شیخ ابو ابراہیم",
+    "الشيخ أبو إبراهيم"
   ),
   subtitle: localized(
     "Islamic Learning Platform",
@@ -256,7 +256,26 @@ function resolveBrandName(value: LocalizedTextValue, locale: SiteLocale) {
   const localizedBrandName = resolveLocalizedInlineText(value, locale).trim();
 
   if (!localizedBrandName || isUnavailableLocaleCopy(localizedBrandName)) {
-    return siteConfig.name;
+    return locale === "ur"
+      ? "شیخ ابو ابراہیم"
+      : locale === "ar"
+        ? "الشيخ أبو إبراهيم"
+        : "Shaykh Abu Ibrahim";
+  }
+
+  if (
+    locale === "en" &&
+    /al-?shaikh abu ibrahim israr ahmed/i.test(localizedBrandName)
+  ) {
+    return "Shaykh Abu Ibrahim";
+  }
+
+  if (locale === "ur" && /اسرار احمد/.test(localizedBrandName)) {
+    return "شیخ ابو ابراہیم";
+  }
+
+  if (locale === "ar" && /إسرار أحمد/.test(localizedBrandName)) {
+    return "الشيخ أبو إبراهيم";
   }
 
   return localizedBrandName;
