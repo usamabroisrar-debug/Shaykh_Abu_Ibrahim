@@ -1,0 +1,60 @@
+.shareBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.2rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(15, 76, 58, 0.14);
+  background: rgba(15, 76, 58, 0.04);
+}
+
+.label {
+  font-weight: 700;
+  color: var(--ink-strong, #102a22);
+  font-size: 0.95rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+.whatsappButton,
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0.55rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.whatsappButton {
+  background: #0f6b4b;
+  color: #ffffff;
+  border: 1px solid #0f6b4b;
+}
+
+.whatsappButton:hover {
+  background: #0b543b;
+  transform: translateY(-1px);
+}
+
+.copyButton {
+  background: #ffffff;
+  color: #0f4c3a;
+  border: 1px solid rgba(15, 76, 58, 0.25);
+}
+
+.copyButton:hover {
+  background: rgba(15, 76, 58, 0.06);
+  transform: translateY(-1px);
+}

@@ -1,15 +1,24 @@
 import { BlogPage } from "@/components/public/blog/BlogPage";
 import { buildMetadata } from "@/lib/metadata";
 
-export const revalidate = 300;
-
 export const metadata = buildMetadata({
-  title: "Islamic Blog",
+  title: "Islamic Articles & Guidance",
   description:
-    "Read practical Islamic articles on Quran routines, Tajweed growth, Hifz habits, parenting, and building consistent study rhythms.",
+    "Bilingual Urdu and English articles on Islamic Fiqh, Hadith, Seerah, Arabic and Urdu literature, and educational guidance.",
   path: "/blog",
 });
 
-export default function BlogRoute() {
-  return <BlogPage />;
+export default async function BlogRoutePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ lang?: string; category?: string }>;
+}) {
+  const resolved = await searchParams;
+  return (
+    <BlogPage
+      locale={resolved.lang === "ur" ? "ur" : "en"}
+      lang={resolved.lang}
+      category={resolved.category}
+    />
+  );
 }

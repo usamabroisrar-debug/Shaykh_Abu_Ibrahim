@@ -1,17 +1,27 @@
-﻿import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 import { shouldUseDatabaseReads } from "@/lib/server";
-import { type BlogCategory, type BlogPost } from "@/data/blogs";
+import {
+  PERMANENT_BLOG_CATEGORIES,
+  type BlogCategory,
+  type BlogPost,
+} from "@/data/blogs";
 import type { LocalizedTextValue } from "@/lib/content-localization";
 import { normalizeSlug } from "@/utils/slug";
 
 export type PublicBlogPost = BlogPost & { content: LocalizedTextValue };
+export const permanentBlogCategories = PERMANENT_BLOG_CATEGORIES;
 
-const blogCategories: BlogCategory[] = [
+const legacyBlogCategories: BlogCategory[] = [
   "Quran",
   "Tajweed",
   "Parenting",
   "Spirituality",
   "Study Habits",
+];
+
+const allBlogCategories: BlogCategory[] = [
+  ...PERMANENT_BLOG_CATEGORIES.map((item) => item.value),
+  ...legacyBlogCategories,
 ];
 
 function estimateReadingTime(text: string) {
@@ -21,17 +31,32 @@ function estimateReadingTime(text: string) {
 }
 
 function normalizeCategory(category?: string | null): BlogCategory {
-  const match = blogCategories.find(
-    (item) => item.toLowerCase() === (category || "").toLowerCase().trim()
+  const normalized = (category || "").toLowerCase().trim();
+  const permanentMatch = PERMANENT_BLOG_CATEGORIES.find(
+    (item) =>
+      item.value.toLowerCase() === normalized ||
+      item.slug.toLowerCase() === normalized
+  );
+  if (permanentMatch) {
+    return permanentMatch.value;
+  }
+
+  const match = allBlogCategories.find(
+    (item) => item.toLowerCase() === normalized
   );
 
-  return match ?? "Quran";
+  return match ?? "Islamic Reformative & Educational Articles";
 }
 
-type BlogLocaleContent = {
+export type BlogLocaleContent = {
   title?: Partial<Record<"en" | "ur" | "ar", string>>;
   excerpt?: Partial<Record<"en" | "ur" | "ar", string>>;
   content?: Partial<Record<"en" | "ur" | "ar", string>>;
+  seoTitle?: Partial<Record<"en" | "ur" | "ar", string>>;
+  seoDescription?: Partial<Record<"en" | "ur" | "ar", string>>;
+  featuredImage?: string;
+  scheduledFor?: string;
+  primaryLanguage?: "en" | "ur" | "ar";
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -55,6 +80,15 @@ function resolveLocaleBucket(
   return bucket.en || bucket.ur || bucket.ar ? bucket : fallback?.trim() || "";
 }
 
+function isScheduledInFuture(scheduledFor?: string) {
+  if (!scheduledFor?.trim()) {
+    return false;
+  }
+
+  const parsed = new Date(scheduledFor);
+  return !Number.isNaN(parsed.getTime()) && parsed.getTime() > Date.now();
+}
+
 function mapDbBlog(post: {
   id: string;
   title: string;
@@ -70,10 +104,32 @@ function mapDbBlog(post: {
   const title = resolveLocaleBucket(localeContent.title, post.title);
   const excerpt = resolveLocaleBucket(localeContent.excerpt, post.excerpt);
   const content = resolveLocaleBucket(localeContent.content, post.content);
+  const seoTitle = resolveLocaleBucket(localeContent.seoTitle, undefined);
+  const seoDescription = resolveLocaleBucket(
+    localeContent.seoDescription,
+    undefined
+  );
   const readingText =
     (typeof content === "string" ? content : content.en || content.ur || content.ar) ||
     (typeof excerpt === "string" ? excerpt : excerpt.en || excerpt.ur || excerpt.ar) ||
     (typeof title === "string" ? title : title.en || title.ur || title.ar);
+  const category = normalizeCategory(post.category?.name);
+  const featuredImage =
+    typeof localeContent.featuredImage === "string" &&
+    localeContent.featuredImage.trim()
+      ? localeContent.featuredImage.trim()
+      : undefined;
+  const scheduledFor =
+    typeof localeContent.scheduledFor === "string" &&
+    localeContent.scheduledFor.trim()
+      ? localeContent.scheduledFor.trim()
+      : undefined;
+  const primaryLanguage =
+    localeContent.primaryLanguage === "ur" ||
+    localeContent.primaryLanguage === "ar" ||
+    localeContent.primaryLanguage === "en"
+      ? localeContent.primaryLanguage
+      : undefined;
 
   return {
     id: post.id,
@@ -82,12 +138,18 @@ function mapDbBlog(post: {
     excerpt:
       excerpt ||
       `${post.title} for students, parents, and learners building a stronger Islamic study routine.`,
-    category: normalizeCategory(post.category?.name),
+    category,
+    categorySlug: normalizeSlug(category),
     author: post.author?.name?.trim() || "Shaykh Abu Ibrahim",
     publishedAt: post.createdAt.toISOString().slice(0, 10),
     readingTime: estimateReadingTime(readingText),
-    tags: [normalizeCategory(post.category?.name), "Islamic Learning"],
+    tags: [category, "Islamic Learning"],
     content: content || excerpt || title || post.title,
+    featuredImage,
+    seoTitle: seoTitle || undefined,
+    seoDescription: seoDescription || undefined,
+    scheduledFor,
+    primaryLanguage,
   };
 }
 
@@ -126,6 +188,7 @@ export async function getPublishedBlogs(limit?: number) {
   const databaseBlogs = await getDatabasePublishedBlogs();
   const merged = databaseBlogs
     .map(mapDbBlog)
+    .filter((post) => !isScheduledInFuture(post.scheduledFor))
     .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt));
 
   return typeof limit === "number" ? merged.slice(0, limit) : merged;
@@ -154,7 +217,8 @@ export async function getPublishedBlogBySlug(slug: string) {
       });
 
       if (databaseBlog) {
-        return mapDbBlog(databaseBlog);
+        const mapped = mapDbBlog(databaseBlog);
+        return isScheduledInFuture(mapped.scheduledFor) ? undefined : mapped;
       }
     } catch {
       return undefined;
@@ -162,6 +226,14 @@ export async function getPublishedBlogBySlug(slug: string) {
   }
 
   return undefined;
+}
+
+export async function getRelatedBlogs(post: PublicBlogPost, limit = 3) {
+  const all = await getPublishedBlogs();
+  const others = all.filter((item) => item.id !== post.id);
+  const sameCategory = others.filter((item) => item.category === post.category);
+  const rest = others.filter((item) => item.category !== post.category);
+  return [...sameCategory, ...rest].slice(0, limit);
 }
 
 export async function getAdminBlogs() {
@@ -194,6 +266,31 @@ export async function getAdminBlogs() {
   }
 }
 
+async function ensureUniqueBlogSlug(rawSlug: string, excludeId?: string) {
+  const base = normalizeSlug(rawSlug) || `article-${Date.now().toString(36)}`;
+  let candidate = base;
+  let counter = 2;
+
+  while (counter <= 50) {
+    const existing = await prisma.blog.findFirst({
+      where: {
+        slug: candidate,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return candidate;
+    }
+
+    candidate = `${base}-${counter}`;
+    counter += 1;
+  }
+
+  return `${base}-${Date.now().toString(36)}`;
+}
+
 export async function createAdminBlog(input: {
   title: string;
   slug?: string;
@@ -205,8 +302,9 @@ export async function createAdminBlog(input: {
   authorId: string;
 }) {
   const title = input.title.trim();
-  const slug = normalizeSlug(input.slug?.trim() || title);
-  const categoryName = input.categoryName.trim() || "Quran";
+  const slug = await ensureUniqueBlogSlug(input.slug?.trim() || title);
+  const categoryName =
+    input.categoryName.trim() || "Islamic Reformative & Educational Articles";
 
   return prisma.blog.create({
     data: {
@@ -247,8 +345,12 @@ export async function updateAdminBlog(input: {
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
 }) {
   const title = input.title.trim();
-  const slug = normalizeSlug(input.slug?.trim() || title);
-  const categoryName = input.categoryName.trim() || "Quran";
+  const slug = await ensureUniqueBlogSlug(
+    input.slug?.trim() || title,
+    input.id
+  );
+  const categoryName =
+    input.categoryName.trim() || "Islamic Reformative & Educational Articles";
 
   return prisma.blog.update({
     where: {

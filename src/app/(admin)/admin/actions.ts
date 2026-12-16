@@ -161,6 +161,18 @@ export async function createBlogAction(formData: FormData) {
   const content = cleanValue(formData.get("content"));
   const contentUrdu = cleanValue(formData.get("contentUrdu"));
   const contentArabic = cleanValue(formData.get("contentArabic"));
+  const seoTitle = cleanValue(formData.get("seoTitle"));
+  const seoTitleUrdu = cleanValue(formData.get("seoTitleUrdu"));
+  const seoTitleArabic = cleanValue(formData.get("seoTitleArabic"));
+  const seoDescription = cleanValue(formData.get("seoDescription"));
+  const seoDescriptionUrdu = cleanValue(formData.get("seoDescriptionUrdu"));
+  const seoDescriptionArabic = cleanValue(formData.get("seoDescriptionArabic"));
+  const scheduledForRaw = cleanValue(formData.get("scheduledFor"));
+  const primaryLanguageRaw = cleanValue(formData.get("primaryLanguage"));
+  const primaryLanguage =
+    primaryLanguageRaw === "ur" || primaryLanguageRaw === "ar"
+      ? primaryLanguageRaw
+      : "en";
 
   if (
     !requireAtLeastOne(title, titleUrdu, titleArabic) ||
@@ -169,6 +181,31 @@ export async function createBlogAction(formData: FormData) {
   ) {
     redirect(buildAdminRedirect("error=blog-create-failed", view));
   }
+
+  let featuredImage = "";
+  const featuredImageFile = formData.get("featuredImageFile");
+  const featuredImageUrl = cleanValue(formData.get("featuredImageUrl"));
+
+  if (featuredImageFile instanceof File && featuredImageFile.size > 0) {
+    const saved = await saveUploadedFile(featuredImageFile, "blogs").catch(
+      () => null
+    );
+    if (!saved) {
+      redirect(buildAdminRedirect("error=blog-create-failed", view));
+    }
+    featuredImage = saved.url;
+  } else if (featuredImageUrl) {
+    if (!isSafeUrl(featuredImageUrl)) {
+      redirect(buildAdminRedirect("error=blog-create-failed", view));
+    }
+    featuredImage = featuredImageUrl;
+  }
+
+  const parsedSchedule = scheduledForRaw ? new Date(scheduledForRaw) : null;
+  const scheduledFor =
+    parsedSchedule && !Number.isNaN(parsedSchedule.getTime())
+      ? parsedSchedule.toISOString()
+      : undefined;
 
   try {
     await createAdminBlog({
@@ -180,11 +217,20 @@ export async function createBlogAction(formData: FormData) {
         title: buildLocaleField(title, titleUrdu, titleArabic),
         excerpt: buildLocaleField(excerpt, excerptUrdu, excerptArabic),
         content: buildLocaleField(content, contentUrdu, contentArabic),
+        seoTitle: buildLocaleField(seoTitle, seoTitleUrdu, seoTitleArabic),
+        seoDescription: buildLocaleField(
+          seoDescription,
+          seoDescriptionUrdu,
+          seoDescriptionArabic
+        ),
+        featuredImage: featuredImage || undefined,
+        scheduledFor,
+        primaryLanguage,
       },
       categoryName: resolveCategory(
         formData.get("categoryName"),
         formData.get("customCategoryName"),
-        "Quran"
+        "Islamic Reformative & Educational Articles"
       ),
       status: cleanValue(formData.get("status")) as
         | "DRAFT"
@@ -228,6 +274,47 @@ export async function updateBlogAction(formData: FormData) {
     const titleParts = readLocaleInputs(formData, "title");
     const excerptParts = readLocaleInputs(formData, "excerpt");
     const contentParts = readLocaleInputs(formData, "content");
+    const seoTitleParts = readLocaleInputs(formData, "seoTitle");
+    const seoDescriptionParts = readLocaleInputs(formData, "seoDescription");
+    const scheduledForRaw = cleanValue(formData.get("scheduledFor"));
+    const primaryLanguageRaw = cleanValue(formData.get("primaryLanguage"));
+    const primaryLanguage =
+      primaryLanguageRaw === "ur" || primaryLanguageRaw === "ar"
+        ? primaryLanguageRaw
+        : "en";
+
+    if (
+      !requireAtLeastOne(titleParts.en, titleParts.ur, titleParts.ar) ||
+      !requireAtLeastOne(excerptParts.en, excerptParts.ur, excerptParts.ar) ||
+      !requireAtLeastOne(contentParts.en, contentParts.ur, contentParts.ar)
+    ) {
+      redirect(buildAdminRedirect("error=blog-create-failed", view));
+    }
+
+    let featuredImage = cleanValue(formData.get("existingFeaturedImage"));
+    const featuredImageFile = formData.get("featuredImageFile");
+    const featuredImageUrl = cleanValue(formData.get("featuredImageUrl"));
+
+    if (featuredImageFile instanceof File && featuredImageFile.size > 0) {
+      const saved = await saveUploadedFile(featuredImageFile, "blogs").catch(
+        () => null
+      );
+      if (!saved) {
+        redirect(buildAdminRedirect("error=blog-create-failed", view));
+      }
+      featuredImage = saved.url;
+    } else if (featuredImageUrl) {
+      if (!isSafeUrl(featuredImageUrl)) {
+        redirect(buildAdminRedirect("error=blog-create-failed", view));
+      }
+      featuredImage = featuredImageUrl;
+    }
+
+    const parsedSchedule = scheduledForRaw ? new Date(scheduledForRaw) : null;
+    const scheduledFor =
+      parsedSchedule && !Number.isNaN(parsedSchedule.getTime())
+        ? parsedSchedule.toISOString()
+        : undefined;
 
     await updateAdminBlog({
       id: cleanValue(formData.get("id")),
@@ -239,11 +326,24 @@ export async function updateBlogAction(formData: FormData) {
         title: buildLocaleField(titleParts.en, titleParts.ur, titleParts.ar),
         excerpt: buildLocaleField(excerptParts.en, excerptParts.ur, excerptParts.ar),
         content: buildLocaleField(contentParts.en, contentParts.ur, contentParts.ar),
+        seoTitle: buildLocaleField(
+          seoTitleParts.en,
+          seoTitleParts.ur,
+          seoTitleParts.ar
+        ),
+        seoDescription: buildLocaleField(
+          seoDescriptionParts.en,
+          seoDescriptionParts.ur,
+          seoDescriptionParts.ar
+        ),
+        featuredImage: featuredImage || undefined,
+        scheduledFor,
+        primaryLanguage,
       },
       categoryName: resolveCategory(
         formData.get("categoryName"),
         formData.get("customCategoryName"),
-        "Quran"
+        "Islamic Reformative & Educational Articles"
       ),
       status: cleanValue(formData.get("status")) as "DRAFT" | "PUBLISHED" | "ARCHIVED",
     });
