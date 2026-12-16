@@ -3,10 +3,13 @@
   inset: 0;
   z-index: 200;
   pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0.3s ease;
 }
 
 .overlay.open {
   pointer-events: auto;
+  visibility: visible;
 }
 
 .backdrop {

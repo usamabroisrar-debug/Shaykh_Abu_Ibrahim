@@ -23,6 +23,7 @@ export async function PublicShell({
         brandName={settings.brandName}
         subtitle={settings.subtitle}
         logoSrc={settings.logoSrc}
+        whatsappHref={settings.socials.whatsappChat}
       />
       <main className="pageShell">{children}</main>
       <Footer

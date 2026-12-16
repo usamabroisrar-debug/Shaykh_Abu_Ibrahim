@@ -1,23 +1,24 @@
 import { getSiteOriginForMetadata } from "@/lib/site-url";
 
 export const siteConfig = {
-  name: "Shaykh Abu Ibrahim",
+  name: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+  shortName: "Shaykh Abu Ibrahim",
   description:
-    "Join Shaykh Abu Ibrahim Islamic Academy for Quran, Tajweed, Tafseer, Hadith, Fiqh, and online Islamic classes for children, adults, and families worldwide.",
+    "Official Islamic educational platform of Al-Shaikh Abu Ibrahim Israr Ahmed — Urdu and English Islamic articles, online Quran & Arabic courses, and scholarly guidance.",
   url: getSiteOriginForMetadata(),
   locale: "en_US",
   ogImage: "/images/hero.webp",
+  whatsappNumber: "+92 300 3454863",
+  whatsappDisplay: "0300-3454863",
   keywords: [
-    "Online Quran Classes",
-    "Learn Quran Online",
-    "Islamic Academy",
-    "Tajweed Course",
-    "Tafseer Classes",
-    "Hadith Course",
-    "Fiqh Course",
-    "Islamic Education",
-    "Kids Quran Classes",
+    "Al-Shaikh Abu Ibrahim Israr Ahmed",
     "Shaykh Abu Ibrahim",
+    "Online Quran Classes",
+    "Quran Nazirah and Tajweed",
+    "Islamic Articles Urdu English",
+    "Hadith and Fiqh",
+    "Arabic Language and Literature",
+    "Islamic Education",
   ],
   socials: {
     youtube: "https://www.youtube.com/channel/UC_B6dIezHju6-2qSuG6yuUA",
@@ -25,6 +26,6 @@ export const siteConfig = {
     instagram: "https://www.instagram.com/shaykhabuibrahimofficial/",
     tiktok: "https://www.tiktok.com/@shaykhabuibrahim3/",
     whatsapp: "https://whatsapp.com/channel/0029Vb8oOKaCnA7q6AuQvl3U",
-    whatsappChat: "https://wa.me/923491860340",
+    whatsappChat: "https://wa.me/923003454863",
   },
 };

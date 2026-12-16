@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { HomePageContent } from "@/app/(public)/page";
 import { AdmissionPageContent } from "@/app/(public)/admission/page";
+import { DisclaimerContent } from "@/app/(public)/disclaimer/page";
 import { PrivacyPolicyContent } from "@/app/(public)/privacy-policy/page";
 import { TermsContent } from "@/app/(public)/terms/page";
 import { AboutPage } from "@/components/public/about/AboutPage";
@@ -53,6 +54,8 @@ export default async function LocalizedPublicRoute({
         return <ContactPage locale={resolvedLocale} />;
       case "privacy-policy":
         return <PrivacyPolicyContent locale={resolvedLocale} />;
+      case "disclaimer":
+        return <DisclaimerContent locale={resolvedLocale} />;
       case "terms":
         return <TermsContent locale={resolvedLocale} />;
       default:

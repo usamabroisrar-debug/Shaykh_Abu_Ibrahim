@@ -56,7 +56,11 @@ function localized(en: string, ur: string, ar: string): LocaleText {
 }
 
 const defaultSiteSettings: SiteSettings = {
-  brandName: localized(siteConfig.name, siteConfig.name, siteConfig.name),
+  brandName: localized(
+    siteConfig.name,
+    "الشیخ ابو ابراہیم اسرار احمد",
+    "الشيخ أبو إبراهيم إسرار أحمد"
+  ),
   subtitle: localized(
     "Islamic Learning Platform",
     "اسلامی تعلیمی پلیٹ فارم",

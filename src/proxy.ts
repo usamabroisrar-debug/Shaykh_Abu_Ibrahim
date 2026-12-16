@@ -54,7 +54,7 @@ export async function proxy(request: NextRequest) {
     (request.method === "GET" || request.method === "HEAD") &&
     (localeCookie === "ur" || localeCookie === "ar") &&
     (pathname === "/" ||
-      /^\/(about|courses|teachers|books|blog|admission|contact|privacy-policy|terms)(\/[^/]+)?$/.test(
+      /^\/(about|courses|teachers|books|blog|admission|contact|privacy-policy|disclaimer|terms)(\/[^/]+)?$/.test(
         pathname
       ));
 

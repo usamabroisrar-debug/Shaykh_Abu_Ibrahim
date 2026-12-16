@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { siteConfig } from "@/config/site";
 import { courseNavigation, footerNavigation } from "@/data/navigation";
 import { getLocaleContent, type SiteLocale } from "@/lib/locale";
 import { SocialIcon } from "@/components/shared/SocialIcon";
@@ -92,13 +93,23 @@ export function Footer({
           </div>
 
           <p className={styles.brandText}>{footerText || content.footer.followText}</p>
+          <p className={styles.socialText} style={{ marginTop: 12 }}>
+            WhatsApp:{" "}
+            <a
+              href={socialData.whatsappChat || siteConfig.socials.whatsappChat}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {siteConfig.whatsappDisplay}
+            </a>
+          </p>
         </div>
 
         <div className={styles.column}>
           <h3>{content.footer.courses}</h3>
           <div className={styles.links}>
-            {courseNavigation.slice(0, 4).map((link) => (
-              <Link key={link.href} href={link.href}>
+            {courseNavigation.slice(0, 5).map((link) => (
+              <Link key={link.title} href={link.href}>
                 {link.title}
               </Link>
             ))}
