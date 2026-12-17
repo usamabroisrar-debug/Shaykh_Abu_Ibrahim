@@ -1,53 +1,52 @@
 export const primaryNavigation = [
   { label: "Home", href: "/" },
+  { label: "Urdu Articles", href: "/blog?lang=ur" },
+  { label: "English Articles", href: "/blog?lang=en" },
+  { label: "Ask a Question", href: "/contact" },
   { label: "About", href: "/about" },
-  { label: "Books", href: "/books" },
-  { label: "Blog", href: "/blog" },
-  { label: "Contact", href: "/contact" },
 ];
 
 export const courseNavigation = [
   {
-    title: "Qaida",
-    text: "Master the reading foundations of Quran",
-    href: "/courses/qaida-course",
+    title: "Stories of the Prophets & History",
+    text: "Special Islamic history course for children",
+    href: "/courses",
   },
   {
-    title: "Nazra Quran",
-    text: "Build fluency with guided correction",
-    href: "/courses/nazra-quran",
+    title: "Quran Nazirah & Tajweed",
+    text: "Correct recitation, Makharij, and Tajweed rules",
+    href: "/courses",
   },
   {
-    title: "Hifz ul Quran",
-    text: "Memorize with revision-led structure",
-    href: "/courses/hifz-ul-quran",
+    title: "Quran Translation & Hadith",
+    text: "Understandable translation and selected Hadith",
+    href: "/courses",
   },
   {
-    title: "Tajweed",
-    text: "Refine recitation through rules and practice",
-    href: "/courses/tajweed-course",
+    title: "Arabic Language & Literature",
+    text: "Conversation, grammar, and classical texts",
+    href: "/courses",
   },
   {
-    title: "Translation",
-    text: "Understand meanings with vocabulary support",
-    href: "/courses/quran-translation",
-  },
-  {
-    title: "Hadith Studies",
-    text: "Study authentic narrations with context",
-    href: "/courses/hadith-studies",
+    title: "One-on-One Online Tuition",
+    text: "Personalized schedule and individual guidance",
+    href: "/courses",
   },
 ];
 
 export const footerNavigation = {
   explore: [
-    { label: "Courses", href: "/courses" },
+    { label: "Online Courses", href: "/courses" },
+    { label: "Urdu Articles", href: "/blog?lang=ur" },
+    { label: "English Articles", href: "/blog?lang=en" },
     { label: "Books", href: "/books" },
     { label: "Admission", href: "/admission" },
   ],
   resources: [
-    { label: "Blog", href: "/blog" },
+    { label: "About Us", href: "/about" },
+    { label: "Contact Us", href: "/contact" },
     { label: "Privacy Policy", href: "/privacy-policy" },
-    { label: "Terms", href: "/terms" },
+    { label: "Disclaimer", href: "/disclaimer" },
+    { label: "Terms & Conditions", href: "/terms" },
   ],
 };

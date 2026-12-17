@@ -20,6 +20,23 @@ export type SiteSettings = {
   description: LocalizedTextValue;
   footerText: LocalizedTextValue;
   logoSrc: string;
+  contact: {
+    email: string;
+    phone: string;
+    whatsappNumber: string;
+    whatsappDisplay: string;
+  };
+  seo: {
+    defaultTitle: string;
+    defaultDescription: string;
+    keywords: string;
+  };
+  homepageSections: {
+    showSlider: boolean;
+    showCourses: boolean;
+    showArticles: boolean;
+    showAskQuestion: boolean;
+  };
   socials: {
     youtube: string;
     facebook: string;
@@ -56,7 +73,11 @@ function localized(en: string, ur: string, ar: string): LocaleText {
 }
 
 const defaultSiteSettings: SiteSettings = {
-  brandName: localized(siteConfig.name, siteConfig.name, siteConfig.name),
+  brandName: localized(
+    "Shaykh Abu Ibrahim",
+    "شیخ ابو ابراہیم",
+    "الشيخ أبو إبراهيم"
+  ),
   subtitle: localized(
     "Islamic Learning Platform",
     "اسلامی تعلیمی پلیٹ فارم",
@@ -73,6 +94,23 @@ const defaultSiteSettings: SiteSettings = {
     "تعلم القرآن والحديث والفقه والتفسير بإرشاد إسلامي ضمن تجربة تعليمية منظمة."
   ),
   logoSrc: "/images/logo-transparent.webp",
+  contact: {
+    email: "",
+    phone: siteConfig.whatsappDisplay,
+    whatsappNumber: siteConfig.whatsappNumber,
+    whatsappDisplay: siteConfig.whatsappDisplay,
+  },
+  seo: {
+    defaultTitle: siteConfig.name,
+    defaultDescription: siteConfig.description,
+    keywords: siteConfig.keywords.join(", "),
+  },
+  homepageSections: {
+    showSlider: true,
+    showCourses: true,
+    showArticles: true,
+    showAskQuestion: true,
+  },
   socials: {
     youtube: siteConfig.socials.youtube,
     facebook: siteConfig.socials.facebook,
@@ -218,7 +256,26 @@ function resolveBrandName(value: LocalizedTextValue, locale: SiteLocale) {
   const localizedBrandName = resolveLocalizedInlineText(value, locale).trim();
 
   if (!localizedBrandName || isUnavailableLocaleCopy(localizedBrandName)) {
-    return siteConfig.name;
+    return locale === "ur"
+      ? "شیخ ابو ابراہیم"
+      : locale === "ar"
+        ? "الشيخ أبو إبراهيم"
+        : "Shaykh Abu Ibrahim";
+  }
+
+  if (
+    locale === "en" &&
+    /al-?shaikh abu ibrahim israr ahmed/i.test(localizedBrandName)
+  ) {
+    return "Shaykh Abu Ibrahim";
+  }
+
+  if (locale === "ur" && /اسرار احمد/.test(localizedBrandName)) {
+    return "شیخ ابو ابراہیم";
+  }
+
+  if (locale === "ar" && /إسرار أحمد/.test(localizedBrandName)) {
+    return "الشيخ أبو إبراهيم";
   }
 
   return localizedBrandName;

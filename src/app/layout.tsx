@@ -1,12 +1,21 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import localFont from "next/font/local";
 import { siteConfig } from "@/config/site";
-import { getLocaleContent, getLocaleFromCookies } from "@/lib/locale";
-import { getThemeFromCookies } from "@/lib/theme";
 import { AppProviders } from "@/providers/AppProviders";
 import styles from "./layout.module.css";
 import "./globals.css";
-import "@livekit/components-styles";
+
+const poppins = localFont({
+  src: [
+    { path: "../../public/fonts/Poppins-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../../public/fonts/Poppins-Medium.ttf", weight: "500", style: "normal" },
+    { path: "../../public/fonts/Poppins-SemiBold.ttf", weight: "600", style: "normal" },
+    { path: "../../public/fonts/Poppins-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../../public/fonts/Poppins-ExtraBold.ttf", weight: "800", style: "normal" },
+  ],
+  variable: "--font-poppins",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -69,15 +78,30 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+const clientPreferenceSyncScript = `
+(function(){
+  try {
+    var c = document.cookie || "";
+    var lm = c.match(/(?:^|;\\s*)site_locale=(en|ur|ar)(?:;|$)/);
+    var loc = lm ? lm[1] : "en";
+    document.documentElement.lang = loc;
+    document.documentElement.dir = (loc === "ur" || loc === "ar") ? "rtl" : "ltr";
+    if (document.body) {
+      document.body.dataset.locale = loc;
+    }
+    var tm = c.match(/(?:^|;\\s*)site_theme=(light|dark)(?:;|$)/);
+    if (tm) {
+      document.documentElement.setAttribute("data-theme", tm[1]);
+    }
+  } catch (e) {}
+})();
+`;
+
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const locale = getLocaleFromCookies(cookieStore);
-  const localeContent = getLocaleContent(locale);
-  const theme = getThemeFromCookies(cookieStore);
   const organizationJsonLd = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
@@ -90,20 +114,13 @@ export default async function RootLayout({
     sameAs: Object.values(siteConfig.socials),
   };
 
-  const localeFontPreload =
-    locale === "ur"
-      ? { href: "/fonts/JameelNooriNastaleeq.ttf", type: "font/ttf" }
-      : locale === "ar"
-        ? { href: "/fonts/AmiriQuran-Regular.ttf", type: "font/ttf" }
-        : null;
-
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: siteConfig.name,
     url: siteConfig.url,
     description: siteConfig.description,
-    inLanguage: localeContent.lang,
+    inLanguage: "en",
     publisher: {
       "@type": "EducationalOrganization",
       name: siteConfig.name,
@@ -113,27 +130,18 @@ export default async function RootLayout({
 
   return (
     <html
-      lang={localeContent.lang}
-      dir={localeContent.dir}
-      data-theme={theme}
+      lang="en"
+      dir="ltr"
+      data-theme="light"
+      className={poppins.variable}
       suppressHydrationWarning
     >
-      {localeFontPreload ? (
-        <head>
-          <link
-            rel="preload"
-            href={localeFontPreload.href}
-            as="font"
-            type={localeFontPreload.type}
-            crossOrigin="anonymous"
-          />
-        </head>
-      ) : null}
       <body
-        className={`${styles.body} ${locale}`}
-        data-locale={locale}
+        className={styles.body}
+        data-locale="en"
         suppressHydrationWarning
       >
+        <script dangerouslySetInnerHTML={{ __html: clientPreferenceSyncScript }} />
         <AppProviders>{children}</AppProviders>
         <script
           type="application/ld+json"

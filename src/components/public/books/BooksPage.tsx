@@ -1,14 +1,13 @@
-import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
 import { Card, Container, Section } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublicBooks } from "@/services/book/book.service";
 import styles from "./BooksPage.module.css";
 
-export async function BooksPage() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function BooksPage({ locale = "en" }: { locale?: SiteLocale }) {
   const books = await getPublicBooks();
   const copy = {
     en: {
@@ -48,7 +47,17 @@ export async function BooksPage() {
         <Container className={styles.grid}>
           {books.map((book) => (
             <Card key={book.id} className={styles.card}>
-              {book.coverUrl ? (
+              {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
+                <Image
+                  src={book.coverUrl}
+                  alt={resolveLocalizedInlineText(book.title, locale)}
+                  width={600}
+                  height={360}
+                  sizes="(max-width: 768px) calc(100vw - 48px), 33vw"
+                  className={styles.cover}
+                  style={{ objectFit: "cover" }}
+                />
+              ) : book.coverUrl ? (
                 <span
                   className={styles.cover}
                   style={{ backgroundImage: `url("${book.coverUrl}")` }}

@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { ArrowRight } from "lucide-react";
 import { Button, Container, Section, SectionTitle } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublicCourses } from "@/services/course/course.service";
 import { CourseCard } from "./CourseCard";
 import styles from "./CoursesSection.module.css";
@@ -36,26 +35,18 @@ const copy = {
   },
 } as const;
 
-export async function CoursesSection() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function CoursesSection({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
   const allCourses = await getPublicCourses();
 
-  // Ensure core courses appear first: Qaida, Nazra, Hifz
-  const orderedCategories = ["Qaida", "Nazra", "Hifz"];
-  const orderedCourses: typeof allCourses = [];
+  const blueprintFirst = [
+    ...allCourses.filter((c) => c.id.startsWith("bp-")),
+    ...allCourses.filter((c) => !c.id.startsWith("bp-")),
+  ];
 
-  for (const cat of orderedCategories) {
-    orderedCourses.push(...allCourses.filter((c) => c.category === cat));
-  }
-
-  // Append remaining courses after the ordered ones
-  const remaining = allCourses.filter((c) => !orderedCourses.find((o) => o.id === c.id));
-  const combined = [...orderedCourses, ...remaining];
-
-  // Deduplicate by category so we don't show the same category multiple times on home
+  // Deduplicate by category so we show all 5 core blueprint programs plus additional offerings
   const seen = new Set<string>();
-  const uniqueByCategory = combined.filter((c) => {
+  const uniqueByCategory = blueprintFirst.filter((c) => {
     if (seen.has(c.category)) return false;
     seen.add(c.category);
     return true;

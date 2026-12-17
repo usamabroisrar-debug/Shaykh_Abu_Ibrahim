@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import {
   BookOpen,
   BookText,
@@ -8,7 +7,7 @@ import {
   ScrollText,
 } from "lucide-react";
 import { Container, Section, SectionTitle } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import styles from "./LearningJourney.module.css";
 
 const icons = [
@@ -65,8 +64,7 @@ const copy = {
   },
 } as const;
 
-export async function LearningJourney() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function LearningJourney({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
 
   return (

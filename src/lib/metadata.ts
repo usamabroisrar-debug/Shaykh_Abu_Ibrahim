@@ -7,6 +7,10 @@ type MetadataInput = {
   path: string;
   keywords?: string[];
   image?: string;
+  type?: "website" | "article";
+  publishedTime?: string;
+  authors?: string[];
+  languages?: Record<string, string>;
 };
 
 export function buildMetadata({
@@ -15,6 +19,10 @@ export function buildMetadata({
   path,
   keywords = siteConfig.keywords,
   image = siteConfig.ogImage,
+  type = "website",
+  publishedTime,
+  authors,
+  languages,
 }: MetadataInput): Metadata {
   const canonical = path === "/" ? "/" : `/${path.replace(/^\/+/, "")}`;
 
@@ -24,14 +32,17 @@ export function buildMetadata({
     keywords,
     alternates: {
       canonical,
+      ...(languages ? { languages } : {}),
     },
     openGraph: {
-      type: "website",
+      type,
       locale: siteConfig.locale,
       url: `${siteConfig.url}${canonical === "/" ? "" : canonical}`,
       siteName: siteConfig.name,
       title,
       description,
+      ...(type === "article" && publishedTime ? { publishedTime } : {}),
+      ...(type === "article" && authors ? { authors } : {}),
       images: [
         {
           url: image,

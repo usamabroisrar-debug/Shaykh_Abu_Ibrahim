@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { primaryNavigation } from "@/data/navigation";
 import { getLocaleContent, type SiteLocale } from "@/lib/locale";
 import styles from "./NavLinks.module.css";
 import { MegaMenu } from "./MegaMenu";
@@ -11,38 +10,69 @@ type NavLinksProps = {
   locale: SiteLocale;
 };
 
+const navLabelsByLocale: Record<
+  SiteLocale,
+  {
+    home: string;
+    courses: string;
+    articles: string;
+    about: string;
+    contact: string;
+  }
+> = {
+  en: {
+    home: "Home",
+    courses: "Courses",
+    articles: "Articles",
+    about: "About",
+    contact: "Contact",
+  },
+  ur: {
+    home: "ہوم",
+    courses: "کورسز",
+    articles: "مضامین",
+    about: "تعارف",
+    contact: "رابطہ",
+  },
+  ar: {
+    home: "الرئيسية",
+    courses: "الدورات",
+    articles: "المقالات",
+    about: "من نحن",
+    contact: "تواصل",
+  },
+};
+
 export function NavLinks({ locale }: NavLinksProps) {
+  const copy = navLabelsByLocale[locale];
   const content = getLocaleContent(locale);
-  const labels = {
-    "/": content.nav.home,
-    "/about": content.nav.about,
-    "/teachers": content.nav.teachers,
-    "/books": content.nav.books,
-    "/blog": content.nav.blog,
-    "/contact": content.nav.contact,
-  } as const;
 
   return (
-    <nav className={styles.nav}>
-      {primaryNavigation.slice(0, 2).map((link) => (
-        <Link key={link.href} href={link.href} className={styles.link}>
-          {labels[link.href as keyof typeof labels] || link.label}
-        </Link>
-      ))}
+    <nav className={styles.nav} aria-label="Primary navigation">
+      <Link href="/" className={styles.link}>
+        {copy.home}
+      </Link>
 
       <div className={styles.dropdown}>
-        <button className={styles.dropdownButton}>
-          {content.nav.courses} <ChevronDown size={15} />
-        </button>
+        <Link href="/courses" className={styles.dropdownButton}>
+          {copy.courses || content.nav.courses} <ChevronDown size={15} />
+        </Link>
 
         <MegaMenu locale={locale} />
       </div>
 
-      {primaryNavigation.slice(2).map((link) => (
-        <Link key={link.href} href={link.href} className={styles.link}>
-          {labels[link.href as keyof typeof labels] || link.label}
-        </Link>
-      ))}
+      <Link
+        href={locale === "ur" ? "/blog?lang=ur" : "/blog"}
+        className={styles.link}
+      >
+        {copy.articles}
+      </Link>
+      <Link href="/about" className={styles.link}>
+        {copy.about}
+      </Link>
+      <Link href="/contact" className={styles.link}>
+        {copy.contact}
+      </Link>
     </nav>
   );
 }

@@ -1,12 +1,13 @@
-import { cookies } from "next/headers";
 import { AdmissionForm } from "@/components/lms/AdmissionForm";
 import { PageHero } from "@/components/public/PageHero/PageHero";
 import { Badge, Card, Container, Section } from "@/components/shared";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { buildMetadata } from "@/lib/metadata";
 import { getPublicCourses } from "@/services/course/course.service";
 import styles from "@/components/lms/LmsExperience.module.css";
+
+export const revalidate = 300;
 
 export const metadata = buildMetadata({
   title: "Admission",
@@ -76,8 +77,7 @@ const admissionCopy = {
   },
 };
 
-export default async function AdmissionRoute() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function AdmissionPageContent({ locale = "en" }: { locale?: SiteLocale }) {
   const copy = admissionCopy[locale];
   const courses = await getPublicCourses();
 
@@ -143,4 +143,8 @@ export default async function AdmissionRoute() {
       </Section>
     </>
   );
+}
+
+export default function AdmissionRoute() {
+  return <AdmissionPageContent locale="en" />;
 }

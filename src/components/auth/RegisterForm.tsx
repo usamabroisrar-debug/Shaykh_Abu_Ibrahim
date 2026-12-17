@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { signIn } from "next-auth/react";
 import { Button } from "@/components/shared";
 import type { SiteLocale } from "@/lib/locale";
 import styles from "./AuthForms.module.css";
@@ -11,146 +13,202 @@ type RegisterFormProps = {
   locale: SiteLocale;
 };
 
-type RegisterRole = "STUDENT" | "PARENT" | "TEACHER";
+type RegisterRole = "STUDENT" | "PARENT";
 
 const copyByLocale = {
   en: {
-    failed: "Registration failed.",
-    success: "Account created successfully. Please log in with your email and password.",
-    passwordMismatch: "Password and confirm password do not match.",
-    networkError: "Registration could not be completed right now. Please try again.",
-    fullName: "Full name",
-    registerAs: "Register as",
+    accountType: "Account type",
     student: "Student",
     parent: "Parent",
-    teacher: "Teacher",
+    fullName: "Full name",
+    fullNamePlaceholder: "Muhammad Ahmed",
     email: "Email address",
+    emailPlaceholder: "you@example.com",
     phone: "Phone / WhatsApp",
+    optional: "(optional)",
+    phonePlaceholder: "+92 300 1234567",
     password: "Password",
     confirmPassword: "Confirm password",
-    timezone: "Timezone",
-    guardianName: "Guardian name",
-    guardianPhone: "Guardian phone",
+    passwordPlaceholder: "Minimum 8 characters",
+    confirmPlaceholder: "Re-enter your password",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    passwordHint: "Use at least 8 characters. Mix uppercase, numbers & symbols for stronger security.",
+    strengthLabels: ["Too short", "Weak", "Fair", "Good", "Strong"],
+    nameError: "Please enter your full name (at least 2 characters).",
+    emailError: "Please enter a valid email address.",
+    passwordLengthError: "Password must be at least 8 characters.",
+    passwordMismatch: "Passwords do not match.",
+    duplicateEmail: "An account with this email already exists.",
+    failed: "Registration could not be completed.",
+    networkError: "Unable to create your account right now. Please try again.",
+    success: "Account created! Signing you in...",
     creating: "Creating account...",
     create: "Create Account",
     already: "Already have an account?",
-    login: "Login",
-    passwordPlaceholder: "Minimum 8 characters",
+    login: "Sign in",
   },
   ur: {
-    failed: "رجسٹریشن مکمل نہیں ہو سکی۔",
-    success: "اکاؤنٹ بن گیا ہے۔ براہ کرم اپنے ای میل اور پاس ورڈ سے لاگ اِن کریں۔",
-    passwordMismatch: "پاس ورڈ اور کنفرم پاس ورڈ ایک جیسے نہیں ہیں۔",
-    networkError: "رجسٹریشن اس وقت مکمل نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
-    fullName: "پورا نام",
-    registerAs: "بطور رجسٹر کریں",
+    accountType: "اکاؤنٹ کی قسم",
     student: "طالب علم",
     parent: "والدین",
-    teacher: "استاد",
+    fullName: "پورا نام",
+    fullNamePlaceholder: "محمد احمد",
     email: "ای میل ایڈریس",
+    emailPlaceholder: "you@example.com",
     phone: "فون / واٹس ایپ",
+    optional: "(اختیاری)",
+    phonePlaceholder: "+92 300 1234567",
     password: "پاس ورڈ",
-    confirmPassword: "پاس ورڈ دوبارہ لکھیں",
-    timezone: "ٹائم زون",
-    guardianName: "سرپرست کا نام",
-    guardianPhone: "سرپرست کا فون",
+    confirmPassword: "پاس ورڈ کی تصدیق",
+    passwordPlaceholder: "کم از کم 8 حروف",
+    confirmPlaceholder: "پاس ورڈ دوبارہ لکھیں",
+    showPassword: "پاس ورڈ دکھائیں",
+    hidePassword: "پاس ورڈ چھپائیں",
+    passwordHint: "کم از کم 8 حروف استعمال کریں۔ مضبوطی کے لیے بڑے حروف، اعداد اور علامات شامل کریں۔",
+    strengthLabels: ["بہت مختصر", "کمزور", "درمیانہ", "اچھا", "مضبوط"],
+    nameError: "براہ کرم اپنا پورا نام درج کریں (کم از کم 2 حروف)۔",
+    emailError: "براہ کرم درست ای میل ایڈریس درج کریں۔",
+    passwordLengthError: "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔",
+    passwordMismatch: "دونوں پاس ورڈ ایک جیسے نہیں ہیں۔",
+    duplicateEmail: "اس ای میل کے ساتھ اکاؤنٹ پہلے سے موجود ہے۔",
+    failed: "رجسٹریشن مکمل نہیں ہو سکی۔",
+    networkError: "اس وقت اکاؤنٹ نہیں بن سکا۔ براہ کرم دوبارہ کوشش کریں۔",
+    success: "اکاؤنٹ بن گیا! لاگ اِن کیا جا رہا ہے...",
     creating: "اکاؤنٹ بنایا جا رہا ہے...",
     create: "اکاؤنٹ بنائیں",
     already: "کیا آپ کے پاس پہلے سے اکاؤنٹ ہے؟",
-    login: "لاگ اِن",
-    passwordPlaceholder: "کم از کم 8 حروف",
+    login: "لاگ اِن کریں",
   },
   ar: {
-    failed: "تعذر إكمال التسجيل.",
-    success: "تم إنشاء الحساب بنجاح. يرجى تسجيل الدخول باستخدام البريد الإلكتروني وكلمة المرور.",
-    passwordMismatch: "كلمة المرور وتأكيدها غير متطابقين.",
-    networkError: "تعذر إكمال التسجيل الآن. حاول مرة أخرى.",
-    fullName: "الاسم الكامل",
-    registerAs: "سجل كـ",
+    accountType: "نوع الحساب",
     student: "طالب",
     parent: "ولي أمر",
-    teacher: "معلم",
+    fullName: "الاسم الكامل",
+    fullNamePlaceholder: "محمد أحمد",
     email: "البريد الإلكتروني",
+    emailPlaceholder: "you@example.com",
     phone: "الهاتف / واتساب",
+    optional: "(اختياري)",
+    phonePlaceholder: "+966 50 123 4567",
     password: "كلمة المرور",
     confirmPassword: "تأكيد كلمة المرور",
-    timezone: "المنطقة الزمنية",
-    guardianName: "اسم ولي الأمر",
-    guardianPhone: "هاتف ولي الأمر",
-    creating: "جار إنشاء الحساب...",
+    passwordPlaceholder: "8 أحرف على الأقل",
+    confirmPlaceholder: "أعد إدخال كلمة المرور",
+    showPassword: "إظهار كلمة المرور",
+    hidePassword: "إخفاء كلمة المرور",
+    passwordHint: "استخدم 8 أحرف على الأقل، واخلط بين الأحرف الكبيرة والأرقام والرموز لحماية أقوى.",
+    strengthLabels: ["قصيرة جدًا", "ضعيفة", "مقبولة", "جيدة", "قوية"],
+    nameError: "يرجى إدخال الاسم الكامل (حرفان على الأقل).",
+    emailError: "يرجى إدخال بريد إلكتروني صحيح.",
+    passwordLengthError: "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",
+    passwordMismatch: "كلمتا المرور غير متطابقتين.",
+    duplicateEmail: "يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل.",
+    failed: "تعذر إكمال التسجيل.",
+    networkError: "تعذر إنشاء الحساب الآن. يرجى المحاولة مرة أخرى.",
+    success: "تم إنشاء الحساب! جارٍ تسجيل الدخول...",
+    creating: "جارٍ إنشاء الحساب...",
     create: "إنشاء الحساب",
     already: "هل لديك حساب بالفعل؟",
     login: "تسجيل الدخول",
-    passwordPlaceholder: "8 أحرف على الأقل",
   },
 } as const;
 
-function getDashboardPath(role: RegisterRole) {
-  return role === "TEACHER" ? "/teacher" : "/student";
+function getPasswordStrength(password: string): { score: number; color: string } {
+  if (!password || password.length < 8) {
+    return { score: password ? 0 : -1, color: "#ef4444" };
+  }
+  let score = 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/\d/.test(password)) score += 1;
+  if (/[^a-zA-Z0-9]/.test(password) && password.length >= 10) score += 1;
+
+  const colors = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#065f46"];
+  return { score, color: colors[score] };
 }
 
 export function RegisterForm({ locale }: RegisterFormProps) {
   const copy = copyByLocale[locale];
   const router = useRouter();
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-    role: "STUDENT" as RegisterRole,
-    phone: "",
-    guardianName: "",
-    guardianPhone: "",
-    timezone: "Asia/Karachi",
-  });
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [role, setRole] = useState<RegisterRole>("STUDENT");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+  }>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  function updateField(name: keyof typeof form, value: string) {
-    setForm((current) => ({ ...current, [name]: value }));
-  }
+  const strength = getPasswordStrength(password);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setMessage("");
 
-    if (form.password !== form.confirmPassword) {
-      setError(copy.passwordMismatch);
+    const errors: typeof fieldErrors = {};
+    if (name.trim().length < 2) errors.name = copy.nameError;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = copy.emailError;
+    if (password.length < 8) errors.password = copy.passwordLengthError;
+    if (password !== confirmPassword) errors.confirmPassword = copy.passwordMismatch;
+
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const payload = {
-        name: form.name,
-        email: form.email,
-        password: form.password,
-        role: form.role,
-        phone: form.phone,
-        guardianName: form.guardianName,
-        guardianPhone: form.guardianPhone,
-        timezone: form.timezone,
-      };
       const response = await fetch("/api/register", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          role,
+          phone: phone.trim() || undefined,
+        }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.message || copy.failed);
+        if (response.status === 409) {
+          setError(copy.duplicateEmail);
+        } else {
+          setError(data.message || copy.failed);
+        }
         return;
       }
 
       setMessage(copy.success);
-      router.push("/login");
+
+      const signInResult = await signIn("credentials", {
+        email: email.trim(),
+        password,
+        redirect: false,
+      });
+
+      if (signInResult && !signInResult.error) {
+        router.push("/student");
+        router.refresh();
+        return;
+      }
+
+      router.push("/login?registered=1");
       router.refresh();
     } catch {
       setError(copy.networkError);
@@ -159,35 +217,49 @@ export function RegisterForm({ locale }: RegisterFormProps) {
     }
   }
 
-  const needsGuardian = form.role === "STUDENT" || form.role === "PARENT";
-
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
-      <div className={styles.split}>
-        <div className={styles.field}>
-          <label htmlFor="register-name">{copy.fullName}</label>
-          <input
-            id="register-name"
-            autoComplete="name"
-            value={form.name}
-            onChange={(event) => updateField("name", event.target.value)}
-            placeholder="Muhammad Ahmed"
-            required
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label htmlFor="register-role">{copy.registerAs}</label>
-          <select
-            id="register-role"
-            value={form.role}
-            onChange={(event) => updateField("role", event.target.value as RegisterRole)}
+    <form className={styles.form} onSubmit={handleSubmit} noValidate>
+      <div className={styles.field}>
+        <label>{copy.accountType}</label>
+        <div className={styles.roleToggle} role="group" aria-label={copy.accountType}>
+          <button
+            type="button"
+            className={`${styles.roleOption} ${role === "STUDENT" ? styles.roleOptionActive : ""}`}
+            onClick={() => setRole("STUDENT")}
+            aria-pressed={role === "STUDENT"}
           >
-            <option value="STUDENT">{copy.student}</option>
-            <option value="PARENT">{copy.parent}</option>
-            <option value="TEACHER">{copy.teacher}</option>
-          </select>
+            {copy.student}
+          </button>
+          <button
+            type="button"
+            className={`${styles.roleOption} ${role === "PARENT" ? styles.roleOptionActive : ""}`}
+            onClick={() => setRole("PARENT")}
+            aria-pressed={role === "PARENT"}
+          >
+            {copy.parent}
+          </button>
         </div>
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor="register-name">{copy.fullName}</label>
+        <input
+          id="register-name"
+          autoComplete="name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+          }}
+          placeholder={copy.fullNamePlaceholder}
+          aria-invalid={Boolean(fieldErrors.name)}
+          required
+        />
+        {fieldErrors.name ? (
+          <span className={styles.fieldError} role="alert">
+            {fieldErrors.name}
+          </span>
+        ) : null}
       </div>
 
       <div className={styles.split}>
@@ -197,21 +269,33 @@ export function RegisterForm({ locale }: RegisterFormProps) {
             id="register-email"
             type="email"
             autoComplete="email"
-            value={form.email}
-            onChange={(event) => updateField("email", event.target.value)}
-            placeholder="student@example.com"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+            }}
+            placeholder={copy.emailPlaceholder}
+            aria-invalid={Boolean(fieldErrors.email)}
             required
           />
+          {fieldErrors.email ? (
+            <span className={styles.fieldError} role="alert">
+              {fieldErrors.email}
+            </span>
+          ) : null}
         </div>
 
         <div className={styles.field}>
-          <label htmlFor="register-phone">{copy.phone}</label>
+          <label htmlFor="register-phone">
+            {copy.phone} <span className={styles.optionalTag}>{copy.optional}</span>
+          </label>
           <input
             id="register-phone"
+            type="tel"
             autoComplete="tel"
-            value={form.phone}
-            onChange={(event) => updateField("phone", event.target.value)}
-            placeholder="+92..."
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder={copy.phonePlaceholder}
           />
         </div>
       </div>
@@ -219,80 +303,114 @@ export function RegisterForm({ locale }: RegisterFormProps) {
       <div className={styles.split}>
         <div className={styles.field}>
           <label htmlFor="register-password">{copy.password}</label>
-          <input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            value={form.password}
-            onChange={(event) => updateField("password", event.target.value)}
-            placeholder={copy.passwordPlaceholder}
-            minLength={8}
-            required
-          />
+          <div className={styles.inputWrap}>
+            <input
+              id="register-password"
+              className={styles.inputWithAction}
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              minLength={8}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+              }}
+              placeholder={copy.passwordPlaceholder}
+              aria-invalid={Boolean(fieldErrors.password)}
+              required
+            />
+            <button
+              type="button"
+              className={styles.togglePassword}
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? copy.hidePassword : copy.showPassword}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          {fieldErrors.password ? (
+            <span className={styles.fieldError} role="alert">
+              {fieldErrors.password}
+            </span>
+          ) : null}
         </div>
 
         <div className={styles.field}>
           <label htmlFor="register-confirm-password">{copy.confirmPassword}</label>
-          <input
-            id="register-confirm-password"
-            type="password"
-            autoComplete="new-password"
-            value={form.confirmPassword}
-            onChange={(event) => updateField("confirmPassword", event.target.value)}
-            placeholder={copy.passwordPlaceholder}
-            minLength={8}
-            required
-          />
+          <div className={styles.inputWrap}>
+            <input
+              id="register-confirm-password"
+              className={styles.inputWithAction}
+              type={showConfirm ? "text" : "password"}
+              autoComplete="new-password"
+              minLength={8}
+              value={confirmPassword}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                if (fieldErrors.confirmPassword) {
+                  setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
+                }
+              }}
+              placeholder={copy.confirmPlaceholder}
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              required
+            />
+            <button
+              type="button"
+              className={styles.togglePassword}
+              onClick={() => setShowConfirm((prev) => !prev)}
+              aria-label={showConfirm ? copy.hidePassword : copy.showPassword}
+              aria-pressed={showConfirm}
+            >
+              {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          {fieldErrors.confirmPassword ? (
+            <span className={styles.fieldError} role="alert">
+              {fieldErrors.confirmPassword}
+            </span>
+          ) : null}
         </div>
       </div>
 
-      <div className={styles.field}>
-        <label htmlFor="register-timezone">{copy.timezone}</label>
-        <input
-          id="register-timezone"
-          value={form.timezone}
-          onChange={(event) => updateField("timezone", event.target.value)}
-          placeholder="Asia/Karachi"
-        />
-      </div>
-
-      {needsGuardian ? (
-        <div className={styles.split}>
-          <div className={styles.field}>
-            <label htmlFor="guardian-name">{copy.guardianName}</label>
-            <input
-              id="guardian-name"
-              autoComplete="name"
-              value={form.guardianName}
-              onChange={(event) => updateField("guardianName", event.target.value)}
-              placeholder="Parent / guardian"
+      {password ? (
+        <div className={styles.strengthBox} aria-live="polite">
+          <div className={styles.strengthTrack}>
+            <div
+              className={styles.strengthFill}
+              style={{
+                width: `${Math.max(15, ((strength.score + 1) / 5) * 100)}%`,
+                backgroundColor: strength.color,
+              }}
             />
           </div>
-
-          <div className={styles.field}>
-            <label htmlFor="guardian-phone">{copy.guardianPhone}</label>
-            <input
-              id="guardian-phone"
-              autoComplete="tel"
-              value={form.guardianPhone}
-              onChange={(event) => updateField("guardianPhone", event.target.value)}
-              placeholder="+92..."
-            />
+          <div className={styles.strengthMeta}>
+            <span>{copy.strengthLabels[Math.max(0, strength.score)]}</span>
           </div>
+        </div>
+      ) : (
+        <span className={styles.fieldHint}>{copy.passwordHint}</span>
+      )}
+
+      {message ? (
+        <div className={styles.message} role="status" aria-live="polite">
+          {message}
         </div>
       ) : null}
-
-      {message ? <div className={styles.message}>{message}</div> : null}
-      {error ? <div className={styles.error}>{error}</div> : null}
+      {error ? (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      ) : null}
 
       <Button type="submit" className={styles.submit} disabled={isLoading}>
         {isLoading ? copy.creating : copy.create}
       </Button>
 
       <div className={styles.footer}>
-        <span>
-          {copy.already} <Link href="/login">{copy.login}</Link>
-        </span>
+        <span>{copy.already}</span>
+        <Link href="/login">{copy.login}</Link>
       </div>
     </form>
   );

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { themeCookieName, type SiteTheme } from "@/lib/theme";
 import styles from "./ThemeToggle.module.css";
@@ -11,13 +10,16 @@ type ThemeToggleProps = {
 };
 
 export function ThemeToggle({ activeTheme, className }: ThemeToggleProps) {
-  const [theme, setTheme] = useState(activeTheme);
-
   function toggleTheme() {
-    const nextTheme: SiteTheme = theme === "dark" ? "light" : "dark";
+    const current: SiteTheme =
+      document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : activeTheme === "dark"
+          ? "dark"
+          : "light";
+    const nextTheme: SiteTheme = current === "dark" ? "light" : "dark";
     document.cookie = `${themeCookieName}=${nextTheme}; path=/; max-age=31536000; samesite=lax`;
     document.documentElement.setAttribute("data-theme", nextTheme);
-    setTheme(nextTheme);
   }
 
   return (
@@ -25,10 +27,15 @@ export function ThemeToggle({ activeTheme, className }: ThemeToggleProps) {
       type="button"
       className={className ? `${styles.toggle} ${className}` : styles.toggle}
       onClick={toggleTheme}
-      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-      title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label="Toggle color theme"
+      title="Toggle color theme"
     >
-      {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+      <span className={styles.sunIcon} aria-hidden="true">
+        <Sun size={17} />
+      </span>
+      <span className={styles.moonIcon} aria-hidden="true">
+        <Moon size={17} />
+      </span>
     </button>
   );
 }

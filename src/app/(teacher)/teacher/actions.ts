@@ -28,9 +28,13 @@ export async function reviewSubmissionAction(formData: FormData) {
   const user = await requireTeacherAccess();
   const submissionId = cleanValue(formData.get("submissionId"));
   const feedback = cleanValue(formData.get("feedback"));
-  const grade = Number(formData.get("grade") || 0);
+  const rawGrade = cleanValue(formData.get("grade"));
+  const parsedGrade = rawGrade ? Number(rawGrade) : null;
 
-  if (!submissionId) {
+  if (
+    !submissionId ||
+    (parsedGrade !== null && (!Number.isFinite(parsedGrade) || parsedGrade < 0 || parsedGrade > 100))
+  ) {
     redirect("/teacher?error=submission-review-failed");
   }
 
@@ -62,7 +66,7 @@ export async function reviewSubmissionAction(formData: FormData) {
       data: {
         status: "REVIEWED",
         feedback: feedback || null,
-        grade: Number.isFinite(grade) && grade >= 0 ? grade : null,
+        grade: parsedGrade,
         reviewedById: user.id,
         reviewedAt: new Date(),
       },
@@ -93,7 +97,11 @@ export async function saveAttendanceAction(formData: FormData) {
   const status = cleanValue(formData.get("status")) as "PRESENT" | "ABSENT" | "EXCUSED";
   const note = cleanValue(formData.get("note"));
 
-  if (!studentEmail || !courseId || !status) {
+  if (
+    !studentEmail ||
+    !courseId ||
+    !["PRESENT", "ABSENT", "EXCUSED"].includes(status)
+  ) {
     redirect("/teacher?error=attendance-save-failed");
   }
 
@@ -107,11 +115,35 @@ export async function saveAttendanceAction(formData: FormData) {
     });
     const student = await prisma.user.findUnique({
       where: { email: studentEmail },
+      select: { id: true, role: true },
+    });
+
+    if (!course || !student || !["STUDENT", "PARENT"].includes(student.role)) {
+      throw new Error("Attendance target not found.");
+    }
+
+    const enrollment = await prisma.enrollment.findFirst({
+      where: {
+        studentId: student.id,
+        courseId: course.id,
+        status: "ACTIVE",
+      },
       select: { id: true },
     });
 
-    if (!course || !student) {
-      throw new Error("Attendance target not found.");
+    if (!enrollment) {
+      throw new Error("Student is not actively enrolled in this course.");
+    }
+
+    if (lessonId) {
+      const lesson = await prisma.lesson.findFirst({
+        where: { id: lessonId, courseId: course.id },
+        select: { id: true },
+      });
+
+      if (!lesson) {
+        throw new Error("Lesson does not belong to this course.");
+      }
     }
 
     await prisma.attendance.create({

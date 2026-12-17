@@ -9,6 +9,7 @@ import {
 } from "@/lib/content-localization";
 import type { SiteLocale } from "@/lib/locale";
 import { getCourseImagePath } from "@/utils/course-image";
+import { buildCourseWhatsAppUrl } from "@/utils/whatsapp";
 import styles from "./CourseCard.module.css";
 
 type CourseCardProps = {
@@ -122,6 +123,21 @@ export function CourseCard({ course, locale }: CourseCardProps) {
   );
   const priceLabel = course.price === 0 ? copy.free : `$${course.price.toFixed(0)}`;
 
+  const englishTitle = resolveText(course.title, "en", resolveLocalizedInlineText);
+  const customWhatsappMessage = course.whatsappMessage
+    ? resolveText(course.whatsappMessage, locale, resolveLocalizedRichText)
+    : "";
+  const whatsappEnrollUrl = buildCourseWhatsAppUrl(
+    englishTitle,
+    customWhatsappMessage
+  );
+  const whatsappLabel =
+    locale === "ur"
+      ? "واٹس ایپ داخلہ"
+      : locale === "ar"
+        ? "التسجيل عبر واتساب"
+        : "Enroll via WhatsApp";
+
   return (
     <article className={styles.card}>
       <div className={styles.imageWrap}>
@@ -130,6 +146,7 @@ export function CourseCard({ course, locale }: CourseCardProps) {
           alt={title}
           width={720}
           height={420}
+          sizes="(max-width: 768px) calc(100vw - 32px), (max-width: 1120px) 48vw, 360px"
           className={styles.image}
         />
       </div>
@@ -175,9 +192,14 @@ export function CourseCard({ course, locale }: CourseCardProps) {
           <Link href={`/courses/${course.slug}`} className={styles.link}>
             {copy.details} <ArrowRight size={16} />
           </Link>
-          <Link href="/admission" className={styles.applyLink}>
-            {copy.apply}
-          </Link>
+          <a
+            href={whatsappEnrollUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.applyLink}
+          >
+            {whatsappLabel}
+          </a>
         </div>
       </div>
     </article>

@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import {
   BookOpenCheck,
   Clock3,
@@ -7,7 +6,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Container, Section, SectionTitle } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import styles from "./WhyChooseUs.module.css";
 
 const icons = [ShieldCheck, BookOpenCheck, Globe2, Clock3];
@@ -120,8 +119,7 @@ const copy = {
   },
 } as const;
 
-export async function WhyChooseUs() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function WhyChooseUs({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
 
   return (

@@ -1,10 +1,9 @@
-import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { Badge, Card, Container, Section } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { getPublicCourses } from "@/services/course/course.service";
 import { getCourseImagePath } from "@/utils/course-image";
 import styles from "./CoursesPage.module.css";
@@ -51,8 +50,7 @@ function localizedRich(value: Parameters<typeof resolveLocalizedRichText>[0], lo
     : resolveLocalizedRichText(value, "en").trim() || String(value || "");
 }
 
-export async function CoursesPage() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function CoursesPage({ locale = "en" }: { locale?: SiteLocale }) {
   const courses = await getPublicCourses();
 
   // Ensure core categories appear first on the All Courses page
@@ -129,6 +127,7 @@ export async function CoursesPage() {
                     alt={localizedInline(course.title, locale)}
                     width={860}
                     height={520}
+                    sizes="(max-width: 768px) calc(100vw - 32px), (max-width: 1120px) 48vw, 420px"
                     className={styles.image}
                   />
                 </div>

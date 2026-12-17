@@ -2,6 +2,11 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import {
+  checkRateLimit,
+  getClientIp,
+  hashClientIdentifier,
+} from "@/lib/security";
 import { createContactSubmission } from "@/services/contact/contact.service";
 
 const contactSchema = z.object({
@@ -18,6 +23,17 @@ export default async function handler(
 ) {
   if (request.method !== "POST") {
     return response.status(405).json({ message: "Method not allowed." });
+  }
+
+  const clientHash = hashClientIdentifier(
+    getClientIp(request.headers, request.socket?.remoteAddress)
+  );
+  const rateCheck = await checkRateLimit(`contact:${clientHash}`, 10, 15 * 60 * 1000);
+  if (!rateCheck.allowed) {
+    response.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
+    return response.status(429).json({
+      message: "Too many contact submissions. Please try again later.",
+    });
   }
 
   try {
@@ -39,10 +55,9 @@ export default async function handler(
       message: "Your message has been saved successfully.",
       submissionId: submission.id,
     });
-  } catch (error) {
+  } catch {
     return response.status(500).json({
       message: "Your message could not be sent right now.",
-      error: error instanceof Error ? error.message : "Unknown error",
     });
   }
 }

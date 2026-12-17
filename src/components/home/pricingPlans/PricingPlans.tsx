@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { Check } from "lucide-react";
 import { Button, Container, Section, SectionTitle } from "@/components/shared";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { pricingPlans } from "@/data/pricing";
 import styles from "./PricingPlans.module.css";
 
@@ -95,8 +94,7 @@ const planCopy = {
 
 type PlanId = "basic" | "standard" | "premium";
 
-export async function PricingPlans() {
-  const locale = getLocaleFromCookies(await cookies());
+export async function PricingPlans({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
 
   return (

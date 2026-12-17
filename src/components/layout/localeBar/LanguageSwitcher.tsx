@@ -11,12 +11,6 @@ type LanguageSwitcherProps = {
   labels: Record<SiteLocale, string>;
 };
 
-const languageLabel: Record<SiteLocale, string> = {
-  en: "Language",
-  ur: "زبان",
-  ar: "اللغة",
-};
-
 export function LanguageSwitcher({
   activeLocale,
   labels,
@@ -30,6 +24,9 @@ export function LanguageSwitcher({
     }
 
     document.cookie = `${localeCookieName}=${locale}; path=/; max-age=31536000; samesite=lax`;
+    document.documentElement.lang = locale;
+    document.documentElement.dir = locale === "ur" || locale === "ar" ? "rtl" : "ltr";
+    document.body.dataset.locale = locale;
 
     startTransition(() => {
       router.refresh();

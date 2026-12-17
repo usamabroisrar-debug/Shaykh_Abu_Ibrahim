@@ -1,7 +1,8 @@
-import { cookies } from "next/headers";
 import { UtilityPage } from "@/components/public/utility/UtilityPage";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { buildMetadata } from "@/lib/metadata";
+
+export const revalidate = 300;
 
 export const metadata = buildMetadata({
   title: "Terms And Conditions",
@@ -10,8 +11,7 @@ export const metadata = buildMetadata({
   path: "/terms",
 });
 
-export default async function TermsRoute() {
-  const locale = getLocaleFromCookies(await cookies());
+export function TermsContent({ locale = "en" }: { locale?: SiteLocale }) {
   const copy = {
     en: {
       eyebrow: "Terms",
@@ -115,4 +115,8 @@ export default async function TermsRoute() {
       secondaryCta={{ label: copy.secondary, href: "/contact" }}
     />
   );
+}
+
+export default function TermsRoute() {
+  return <TermsContent locale="en" />;
 }

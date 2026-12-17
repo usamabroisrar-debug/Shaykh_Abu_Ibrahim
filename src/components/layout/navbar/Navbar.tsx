@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Menu, UserRound } from "lucide-react";
+import { Menu, MessageCircle, UserRound } from "lucide-react";
 import { useState } from "react";
+import { siteConfig } from "@/config/site";
 import { getLocaleContent, type SiteLocale } from "@/lib/locale";
 import type { SiteTheme } from "@/lib/theme";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LanguageSwitcher } from "@/components/layout/localeBar/LanguageSwitcher";
 import styles from "./Navbar.module.css";
 import { NavLinks } from "./NavLinks";
 import { SearchBox } from "./SearchBox";
@@ -18,14 +20,22 @@ type NavbarProps = {
   brandName?: string;
   subtitle?: string;
   logoSrc?: string;
+  whatsappHref?: string;
+};
+
+const whatsappCtaLabel: Record<SiteLocale, string> = {
+  en: "WhatsApp",
+  ur: "واٹس ایپ",
+  ar: "واتساب",
 };
 
 export function Navbar({
   locale,
   theme,
-  brandName = "Shaykh Abu Ibrahim",
+  brandName = siteConfig.name,
   subtitle,
   logoSrc = "/images/logo-transparent.webp",
+  whatsappHref = siteConfig.socials.whatsappChat,
 }: NavbarProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const content = getLocaleContent(locale);
@@ -38,8 +48,8 @@ export function Navbar({
             <Image
               src={logoSrc}
               alt={brandName}
-              width={58}
-              height={58}
+              width={54}
+              height={54}
               priority
               className={styles.logo}
             />
@@ -55,6 +65,15 @@ export function Navbar({
           <div className={styles.actions}>
             <SearchBox locale={locale} />
 
+            <LanguageSwitcher
+              activeLocale={locale}
+              labels={{
+                en: getLocaleContent("en").nativeLabel,
+                ur: getLocaleContent("ur").nativeLabel,
+                ar: getLocaleContent("ar").nativeLabel,
+              }}
+            />
+
             <ThemeToggle activeTheme={theme} className={styles.themeToggle} />
 
             <Link href="/login" className={styles.loginButton}>
@@ -62,14 +81,23 @@ export function Navbar({
               {content.nav.login}
             </Link>
 
-            <Link href="/admission" className={styles.admissionButton}>
-              {content.nav.applyNow}
-            </Link>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.admissionButton}
+              aria-label={`${whatsappCtaLabel[locale]} ${siteConfig.whatsappDisplay}`}
+            >
+              <MessageCircle size={17} aria-hidden="true" />
+              <span>{whatsappCtaLabel[locale]}</span>
+            </a>
 
             <button
+              type="button"
               className={styles.menuButton}
               onClick={() => setIsMobileOpen(true)}
               aria-label="Open menu"
+              aria-expanded={isMobileOpen}
             >
               <Menu size={24} />
             </button>
@@ -81,6 +109,10 @@ export function Navbar({
         locale={locale}
         isOpen={isMobileOpen}
         onClose={() => setIsMobileOpen(false)}
+        brandName={brandName}
+        subtitle={subtitle}
+        logoSrc={logoSrc}
+        whatsappHref={whatsappHref}
       />
     </>
   );

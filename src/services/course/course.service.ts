@@ -1,4 +1,4 @@
-﻿import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 import { isDatabaseConfigured, shouldUseDatabaseReads } from "@/lib/server";
 import { type Course, type CourseCategory, type CourseLevel } from "@/data/courses";
 import { normalizeSlug } from "@/utils/slug";
@@ -77,6 +77,9 @@ type CourseLocaleContent = {
   title?: Partial<Record<"en" | "ur" | "ar", string>>;
   description?: Partial<Record<"en" | "ur" | "ar", string>>;
   content?: Partial<Record<"en" | "ur" | "ar", string>>;
+  image?: string;
+  order?: number;
+  whatsappMessage?: Partial<Record<"en" | "ur" | "ar", string>>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -122,8 +125,21 @@ function toPublicCourseFromDb(course: {
   const localizedTitle = resolveLocaleBucket(localeContent.title, course.title);
   const localizedDescription = resolveLocaleBucket(localeContent.description, course.description);
   const localizedContent = resolveLocaleBucket(localeContent.content, course.content);
+  const localizedWhatsappMessage = resolveLocaleBucket(
+    localeContent.whatsappMessage,
+    undefined
+  );
   const category = inferCourseCategory(course.title);
-  const image = categoryImageMap[category];
+  const customImage =
+    typeof localeContent.image === "string" && localeContent.image.trim()
+      ? localeContent.image.trim()
+      : "";
+  const image = customImage || categoryImageMap[category];
+  const displayOrder =
+    typeof localeContent.order === "number" &&
+    Number.isFinite(localeContent.order)
+      ? localeContent.order
+      : 999;
   const description =
     (typeof localizedDescription === "string" ? localizedDescription : localizedDescription.en) ||
     `${course.title} built for students who want structured Islamic learning with clear progress.`;
@@ -135,6 +151,7 @@ function toPublicCourseFromDb(course: {
     shortDescription: description,
     description,
     rawDescription: localizedDescription || undefined,
+    whatsappMessage: localizedWhatsappMessage || undefined,
     image,
     banner: image,
     thumbnail: image,
@@ -158,7 +175,7 @@ function toPublicCourseFromDb(course: {
     featured: course.featured,
     isPopular: course.featured,
     isTrending: false,
-    order: 999,
+    order: displayOrder,
     tags: [category, "Islamic Learning", "Online Course"],
     teacher: {
       name: normalizeInstructorName(course.teacher?.name),
@@ -298,10 +315,325 @@ export async function getRecentCourses(limit = 8) {
   }
 }
 
+const blueprintCourses: Course[] = [
+  {
+    id: "bp-prophets-history",
+    title: {
+      en: "Stories of the Prophets, Companions, and Authentic Islamic History",
+      ur: "قصص الانبیاء، سیرتِ صحابہ اور مستند اسلامی تاریخ",
+      ar: "قصص الأنبياء وسير الصحابة والتاريخ الإسلامي الموثوق",
+    },
+    slug: "stories-of-the-prophets-and-islamic-history",
+    shortDescription:
+      "Special course for children covering the lives of the Prophets, Sahabah, authentic Islamic history, and moral values.",
+    description:
+      "An engaging educational course designed to develop Islamic knowledge, moral values, and character in children and the younger generation.",
+    rawDescription: {
+      en: "Special Course for Children: An engaging course covering the lives of the Prophets (peace be upon them), Sahabah (may Allah be pleased with them), authentic Islamic history, and moral values.",
+      ur: "بچوں کے لیے خصوصی کورس: انبیائے کرام علیہم السلام، صحابہ کرامؓ کی حیاتِ طیبہ، مستند اسلامی تاریخ اور اخلاقی تربیت پر مشتمل دلچسپ کورس۔",
+      ar: "دورة خاصة للأطفال تتناول قصص الأنبياء وسير الصحابة والتاريخ الإسلامي الموثوق والقيم الأخلاقية.",
+    },
+    image: "/images/courses/qaida.webp",
+    banner: "/images/courses/qaida.webp",
+    thumbnail: "/images/courses/qaida.webp",
+    category: "Kids",
+    level: "Beginner",
+    status: "Published",
+    duration: "Flexible schedule",
+    language: "English, Urdu",
+    students: 0,
+    lessons: 12,
+    rating: 5,
+    reviews: 0,
+    price: 0,
+    certificate: true,
+    featured: true,
+    isPopular: true,
+    isTrending: false,
+    order: 1,
+    teacher: {
+      name: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+      slug: "shaykh-abu-ibrahim",
+      designation: "Scholar & Academy Director",
+      image: "/images/logo-transparent.webp",
+    },
+    outcomes: [
+      "Lives and teachings of the Prophets (peace be upon them)",
+      "Lives of the Sahabah (may Allah be pleased with them)",
+      "Authentic Islamic history from reliable sources",
+      "Important Islamic lessons and moral values",
+    ],
+    curriculum: [
+      "Stories of the Prophets (AS) & Lessons in Tawheed",
+      "Seerah & Noble Companions (RA)",
+      "Authentic Islamic History & Character Building",
+    ],
+    requirements: ["Suitable for children and young learners", "Parental encouragement and regular attendance"],
+    tags: ["Kids", "Islamic History", "Seerah", "Tarbiyah"],
+    seo: {
+      title: "Stories of the Prophets & Authentic Islamic History | Children's Course",
+      description: "Special Islamic history course for children covering the Prophets, Sahabah, and moral values.",
+      keywords: ["Stories of the Prophets", "Islamic History for Kids", "Sahabah"],
+    },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: "bp-quran-nazirah-tajweed",
+    title: {
+      en: "Quran Nazirah & Tajweed",
+      ur: "ناظرہ قرآن اور تجوید",
+      ar: "تلاوة القرآن والتجويد",
+    },
+    slug: "quran-nazirah-and-tajweed",
+    shortDescription:
+      "A Quran learning course for children and adults focusing on correct recitation, Makharij, and Tajweed rules.",
+    description:
+      "A Quran learning course for children and adults, focusing on correct Quranic recitation, proper pronunciation and articulation points (Makharij), rules of Tajweed, and guided learning.",
+    rawDescription: {
+      en: "For children and adults: correct Quranic recitation, proper articulation points (Makharij), Tajweed rules, and individual guided attention.",
+      ur: "بچوں اور بڑوں کے لیے درست تلاوت، مخارج کی ادائیگی، قواعدِ تجوید اور انفرادی توجہ کے ساتھ ناظرہ قرآن کورس۔",
+      ar: "دورة للأطفال والكبار تركز على التلاوة الصحيحة ومخارج الحروف وأحكام التجويد مع متابعة فردية.",
+    },
+    image: "/images/courses/nazra.webp",
+    banner: "/images/courses/nazra.webp",
+    thumbnail: "/images/courses/nazra.webp",
+    category: "Nazra",
+    level: "All Levels",
+    status: "Published",
+    duration: "Flexible schedule",
+    language: "English, Urdu, Arabic",
+    students: 0,
+    lessons: 16,
+    rating: 5,
+    reviews: 0,
+    price: 0,
+    certificate: true,
+    featured: true,
+    isPopular: true,
+    isTrending: false,
+    order: 2,
+    teacher: {
+      name: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+      slug: "shaykh-abu-ibrahim",
+      designation: "Scholar & Academy Director",
+      image: "/images/logo-transparent.webp",
+    },
+    outcomes: [
+      "Correct Quranic recitation",
+      "Proper pronunciation and articulation points (Makharij)",
+      "Applied rules of Tajweed",
+      "Individual attention and guided learning",
+    ],
+    curriculum: [
+      "Makharij & Sifaat of Arabic Letters",
+      "Rules of Noon Sakinah, Meem Sakinah & Madd",
+      "Fluent Nazirah Recitation with Teacher Correction",
+    ],
+    requirements: ["Open to children and adults", "Quiet space for live recitation"],
+    tags: ["Nazirah", "Tajweed", "Makharij", "Quran"],
+    seo: {
+      title: "Quran Nazirah & Tajweed Course",
+      description: "Learn correct Quran recitation, Makharij, and Tajweed rules with individual guidance.",
+      keywords: ["Quran Nazirah", "Tajweed", "Makharij"],
+    },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: "bp-quran-translation-hadith",
+    title: {
+      en: "Quran Translation & Selected Hadith",
+      ur: "ترجمہ قرآن اور منتخب احادیث",
+      ar: "ترجمة القرآن والأحاديث المختارة",
+    },
+    slug: "quran-translation-and-selected-hadith",
+    shortDescription:
+      "Understandable contextual Quran translation and explanation of selected authentic Hadith for everyday life.",
+    description:
+      "An educational course covering understandable and contextual Quran translation, explanation of selected authentic Hadith, and practical Islamic teachings for everyday life.",
+    rawDescription: {
+      en: "Understandable contextual Quran translation, explanation of selected authentic Hadith, and practical Islamic teachings in easy-to-follow online classes.",
+      ur: "آسان اور باحوالہ ترجمہ قرآن، منتخب مستند احادیث کی تشریح اور روزمرہ زندگی کے لیے عملی اسلامی تعلیمات۔",
+      ar: "ترجمة مفهومة للقرآن وشرح أحاديث صحيحة مختارة وتطبيقات عملية للحياة اليومية.",
+    },
+    image: "/images/courses/quran-translation.webp",
+    banner: "/images/courses/quran-translation.webp",
+    thumbnail: "/images/courses/quran-translation.webp",
+    category: "Tarjuma",
+    level: "All Levels",
+    status: "Published",
+    duration: "Flexible schedule",
+    language: "English, Urdu",
+    students: 0,
+    lessons: 16,
+    rating: 5,
+    reviews: 0,
+    price: 0,
+    certificate: true,
+    featured: true,
+    isPopular: false,
+    isTrending: false,
+    order: 3,
+    teacher: {
+      name: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+      slug: "shaykh-abu-ibrahim",
+      designation: "Scholar & Academy Director",
+      image: "/images/logo-transparent.webp",
+    },
+    outcomes: [
+      "Understandable and contextual Quran translation",
+      "Explanation of selected authentic Hadith",
+      "Practical Islamic teachings for everyday life",
+      "Easy-to-follow online classes",
+    ],
+    curriculum: [
+      "Contextual Word-by-Word & Idiomatic Quran Translation",
+      "Selected Authentic Hadith & Commentary",
+      "Practical Application in Worship & Character",
+    ],
+    requirements: ["Basic Quran reading ability recommended"],
+    tags: ["Translation", "Hadith", "Tafseer", "Tarbiyah"],
+    seo: {
+      title: "Quran Translation & Selected Hadith Course",
+      description: "Contextual Quran translation and commentary on selected authentic Hadith for everyday life.",
+      keywords: ["Quran Translation", "Selected Hadith", "Islamic Studies"],
+    },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: "bp-arabic-language-literature",
+    title: {
+      en: "Arabic Language & Literature",
+      ur: "عربی زبان و ادب",
+      ar: "اللغة العربية وآدابها",
+    },
+    slug: "arabic-language-and-literature",
+    shortDescription:
+      "Comprehensive Arabic course covering conversation, reading, vocabulary, grammar, and classical Arabic literature.",
+    description:
+      "A comprehensive Arabic learning course covering conversational Arabic, reading and comprehension, vocabulary and grammar, and classical Arabic literature.",
+    rawDescription: {
+      en: "Conversational Arabic, reading comprehension, vocabulary and grammar, classical Arabic literature, and understanding Arabic texts and expressions.",
+      ur: "عربی بول چال، قراءت و فہم، لغت و نحو و صرف، اور کلاسیکی عربی ادب کی تفہیم پر مشتمل جامع کورس۔",
+      ar: "دورة شاملة في المحادثة والقراءة والمفردات والنحو والأدب العربي الكلاسيكي وفهم النصوص.",
+    },
+    image: "/images/courses/tafseer-course.webp",
+    banner: "/images/courses/tafseer-course.webp",
+    thumbnail: "/images/courses/tafseer-course.webp",
+    category: "Arabic",
+    level: "All Levels",
+    status: "Published",
+    duration: "Flexible schedule",
+    language: "English, Urdu, Arabic",
+    students: 0,
+    lessons: 20,
+    rating: 5,
+    reviews: 0,
+    price: 0,
+    certificate: true,
+    featured: true,
+    isPopular: false,
+    isTrending: false,
+    order: 4,
+    teacher: {
+      name: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+      slug: "shaykh-abu-ibrahim",
+      designation: "Scholar & Academy Director",
+      image: "/images/logo-transparent.webp",
+    },
+    outcomes: [
+      "Conversational Arabic fluency",
+      "Arabic reading and comprehension",
+      "Core vocabulary and grammar (Nahw & Sarf)",
+      "Classical Arabic literature and text analysis",
+    ],
+    curriculum: [
+      "Foundational Arabic Grammar & Vocabulary",
+      "Conversational Practice & Reading Comprehension",
+      "Classical Arabic Prose, Poetry & Literary Expressions",
+    ],
+    requirements: ["Ability to read Arabic script"],
+    tags: ["Arabic", "Grammar", "Literature", "Conversation"],
+    seo: {
+      title: "Arabic Language & Literature Course",
+      description: "Comprehensive Arabic conversation, grammar, comprehension, and classical literature.",
+      keywords: ["Arabic Language", "Arabic Literature", "Arabic Grammar"],
+    },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: "bp-one-on-one-tuition",
+    title: {
+      en: "Special One-on-One Online Tuition",
+      ur: "خصوصی ون ٹو ون آن لائن ٹیوشن",
+      ar: "دروس خصوصية فردية عبر الإنترنت",
+    },
+    slug: "special-one-on-one-online-tuition",
+    shortDescription:
+      "Personalized online teaching tailored to your educational requirements, current level, schedule, and goals.",
+    description:
+      "Personalized online teaching based on each student's educational requirements, current learning level, preferred schedule, and individual academic goals.",
+    rawDescription: {
+      en: "Personalized one-on-one classes tailored to each student's educational requirements, current learning level, preferred schedule, and academic goals.",
+      ur: "طالب علم کی تعلیمی ضروریات، موجودہ سطح، پسندیدہ اوقات اور انفرادی اہداف کے مطابق خصوصی ون ٹو ون آن لائن تدریس۔",
+      ar: "تدريس فردي مخصص حسب احتياجات الطالب ومستواه الحالي وجدوله المفضل وأهدافه التعليمية.",
+    },
+    image: "/images/courses/tajweed-master.webp",
+    banner: "/images/courses/tajweed-master.webp",
+    thumbnail: "/images/courses/tajweed-master.webp",
+    category: "Fiqh",
+    level: "All Levels",
+    status: "Published",
+    duration: "Custom schedule",
+    language: "English, Urdu, Arabic",
+    students: 0,
+    lessons: 12,
+    rating: 5,
+    reviews: 0,
+    price: 0,
+    certificate: true,
+    featured: true,
+    isPopular: true,
+    isTrending: false,
+    order: 5,
+    teacher: {
+      name: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+      slug: "shaykh-abu-ibrahim",
+      designation: "Scholar & Academy Director",
+      image: "/images/logo-transparent.webp",
+    },
+    outcomes: [
+      "Customized curriculum for your learning requirements",
+      "Adapted to your current level and pace",
+      "Flexible worldwide class schedule",
+      "Focused guidance toward individual academic goals",
+    ],
+    curriculum: [
+      "Initial Level Assessment & Goal Mapping",
+      "Customized Lesson Plan (Quran, Arabic, Hadith, or Fiqh)",
+      "Weekly Progress Review & Feedback",
+    ],
+    requirements: ["Open to children, youth, and adults worldwide"],
+    tags: ["One-on-One", "Tuition", "Flexible", "Personalized"],
+    seo: {
+      title: "Special One-on-One Online Tuition",
+      description: "Personalized Islamic and Quranic online classes tailored to your level and schedule.",
+      keywords: ["One-on-One Islamic Tuition", "Private Quran Classes"],
+    },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+];
+
 export async function getPublicCourses(limit?: number) {
   const databaseCourses = await getDatabasePublishedCourses();
   const mappedDatabaseCourses = databaseCourses.map(toPublicCourseFromDb);
-  const merged = sortPublicCourses(mappedDatabaseCourses);
+  const dbSlugs = new Set(mappedDatabaseCourses.map((course) => course.slug));
+  const missingBlueprints = blueprintCourses.filter((course) => !dbSlugs.has(course.slug));
+  const merged = sortPublicCourses([...missingBlueprints, ...mappedDatabaseCourses]);
 
   return typeof limit === "number" ? merged.slice(0, limit) : merged;
 }
@@ -349,7 +681,7 @@ export async function getPublicCourseBySlug(slug: string) {
     }
   }
 
-  return undefined;
+  return blueprintCourses.find((course) => course.slug === slug);
 }
 
 export async function getAdminCourses() {
@@ -385,6 +717,31 @@ export async function getAdminCourses() {
   }
 }
 
+async function ensureUniqueCourseSlug(rawSlug: string, excludeId?: string) {
+  const base = normalizeSlug(rawSlug) || `course-${Date.now().toString(36)}`;
+  let candidate = base;
+  let counter = 2;
+
+  while (counter <= 50) {
+    const existing = await prisma.course.findFirst({
+      where: {
+        slug: candidate,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return candidate;
+    }
+
+    candidate = `${base}-${counter}`;
+    counter += 1;
+  }
+
+  return `${base}-${Date.now().toString(36)}`;
+}
+
 export async function createAdminCourse(input: {
   title: string;
   slug?: string;
@@ -398,11 +755,12 @@ export async function createAdminCourse(input: {
   price?: number;
 }) {
   const title = input.title.trim();
+  const slug = await ensureUniqueCourseSlug(input.slug?.trim() || title);
 
   return prisma.course.create({
     data: {
       title,
-      slug: normalizeSlug(input.slug?.trim() || title),
+      slug,
       description: input.description.trim(),
       content: input.content?.trim() || null,
       localeContent: input.localeContent,
@@ -432,6 +790,10 @@ export async function updateAdminCourse(input: {
   price?: number;
 }) {
   const title = input.title.trim();
+  const slug = await ensureUniqueCourseSlug(
+    input.slug?.trim() || title,
+    input.id
+  );
 
   return prisma.course.update({
     where: {
@@ -439,7 +801,7 @@ export async function updateAdminCourse(input: {
     },
     data: {
       title,
-      slug: normalizeSlug(input.slug?.trim() || title),
+      slug,
       description: input.description.trim(),
       content: input.content?.trim() || null,
       localeContent: input.localeContent,

@@ -38,6 +38,7 @@ export type Course = {
   description: LocalizedTextValue;
   rawDescription?: LocalizedTextValue;
   rawContent?: LocalizedTextValue;
+  whatsappMessage?: LocalizedTextValue;
 
   image: string;
   banner: string;

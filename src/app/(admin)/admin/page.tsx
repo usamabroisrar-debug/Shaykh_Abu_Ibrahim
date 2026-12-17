@@ -1,4 +1,4 @@
-﻿import { cookies } from "next/headers";
+import { cookies } from "next/headers";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { StructuredEditor } from "@/components/admin/StructuredEditor";
@@ -12,6 +12,7 @@ import { getAdminDashboardData } from "@/lib/dashboard";
 import { getLocaleFromCookies, type SiteLocale } from "@/lib/locale";
 import { getThemeFromCookies } from "@/lib/theme";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { PERMANENT_BLOG_CATEGORIES } from "@/data/blogs";
 import { getAdminBlogs } from "@/services/blog/blog.service";
 import { getAdminBooks } from "@/services/book/book.service";
 import { getAdminCourses } from "@/services/course/course.service";
@@ -19,6 +20,7 @@ import {
   getHomepageHeroSettings,
   getSiteSettings,
 } from "@/services/settings/site-settings.service";
+import { getAllDailyGuidanceSlides } from "@/services/slider/daily-slider.service";
 import {
   createBookAction,
   createBlogAction,
@@ -32,9 +34,15 @@ import {
   deleteBookAction,
   deleteBlogAction,
   deleteCourseAction,
+  deleteDailySlideAction,
   issueCertificateAction,
+  reorderDailySlideAction,
+  saveDailySlideAction,
   saveHomepageHeroSettingsAction,
   saveSiteSettingsAction,
+  toggleBlogStatusAction,
+  toggleCourseStatusAction,
+  toggleDailySlideAction,
   updateAdmissionStatusAction,
   updateBookAction,
   updateBlogAction,
@@ -139,6 +147,7 @@ type WorkspaceView =
   | "blogs"
   | "courses"
   | "books"
+  | "slider"
   | "settings";
 
 type Notice = {
@@ -154,6 +163,7 @@ const workspaceViews: WorkspaceView[] = [
   "blogs",
   "courses",
   "books",
+  "slider",
   "settings",
 ];
 
@@ -366,6 +376,11 @@ function getStatusMessage(
     case "blog-create-failed":
     case "blog-delete-failed":
       return { tone: "error", text: copy.notice.blogFailed };
+    case "upload-storage-unavailable":
+      return {
+        tone: "error",
+        text: "File upload storage is not configured or failed. Configure Vercel Blob (BLOB_READ_WRITE_TOKEN) or provide a valid URL instead.",
+      };
     case "course-create-failed":
     case "course-delete-failed":
       return { tone: "error", text: copy.notice.courseFailed };
@@ -531,12 +546,13 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     // Keep the admin workspace available while database content is still sparse.
   }
 
-  const [blogs, courses, books, siteSettings, heroSettings] = await Promise.all([
+  const [blogs, courses, books, siteSettings, heroSettings, sliderSlides] = await Promise.all([
     getAdminBlogs(),
     getAdminCourses(),
     getAdminBooks(),
     getSiteSettings(),
     getHomepageHeroSettings(),
+    getAllDailyGuidanceSlides(),
   ]);
   const adminBrandName = resolveLocalizedInlineText(siteSettings.brandName, locale);
   const siteSettingsForm = {
@@ -635,6 +651,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     { view: "blogs", label: copy.views.blogs },
     { view: "courses", label: copy.views.courses },
     { view: "books", label: copy.views.books },
+    { view: "slider", label: "Daily Slider" },
     {
       view: "settings",
       label: "Settings",
@@ -1555,12 +1572,20 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                 </label>
                 <label className={styles.field}>
                   <span>{copy.common.category}</span>
-                  <select name="categoryName" defaultValue="Quran">
-                    <option value="Quran">Quran</option>
-                    <option value="Tajweed">Tajweed</option>
-                    <option value="Parenting">Parenting</option>
-                    <option value="Spirituality">Spirituality</option>
-                    <option value="Study Habits">Study Habits</option>
+                  <select
+                    name="categoryName"
+                    defaultValue="Islamic Reformative & Educational Articles"
+                  >
+                    {PERMANENT_BLOG_CATEGORIES.map((category) => (
+                      <option key={category.slug} value={category.value}>
+                        {locale === "ur" ? category.label.ur : category.label.en}
+                      </option>
+                    ))}
+                    <option value="Quran">Quran (Legacy)</option>
+                    <option value="Tajweed">Tajweed (Legacy)</option>
+                    <option value="Parenting">Parenting (Legacy)</option>
+                    <option value="Spirituality">Spirituality (Legacy)</option>
+                    <option value="Study Habits">Study Habits (Legacy)</option>
                     <option value="CUSTOM">{copy.common.customCategory}</option>
                   </select>
                 </label>
@@ -1569,7 +1594,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                   <input name="customCategoryName" placeholder="Custom category" />
                 </label>
               </div>
-              <div className={styles.formSplit}>
+              <div className={styles.formTriple}>
                 <label className={styles.field}>
                   <span>{copy.common.status}</span>
                   <select name="status" defaultValue="PUBLISHED">
@@ -1580,10 +1605,62 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                     ))}
                   </select>
                 </label>
-                <div className={styles.infoPanel}>
-                  <strong>{copy.modules.blogs.title}</strong>
-                  <p>{copy.modules.blogs.description}</p>
-                </div>
+                <label className={styles.field}>
+                  <span>Primary Language</span>
+                  <select name="primaryLanguage" defaultValue="en">
+                    <option value="en">English (LTR)</option>
+                    <option value="ur">Urdu (RTL)</option>
+                    <option value="ar">Arabic (RTL)</option>
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Schedule Publication (Optional)</span>
+                  <input type="datetime-local" name="scheduledFor" />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>Featured Image Upload</span>
+                  <input type="file" name="featuredImageFile" accept="image/*" />
+                </label>
+                <label className={styles.field}>
+                  <span>Or Featured Image URL</span>
+                  <input
+                    name="featuredImageUrl"
+                    placeholder="/uploads/... or https://..."
+                  />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>SEO Title (English)</span>
+                  <input name="seoTitle" placeholder="Optional custom SEO title" />
+                </label>
+                <label className={styles.field}>
+                  <span>SEO Title (Urdu)</span>
+                  <input
+                    name="seoTitleUrdu"
+                    dir="rtl"
+                    placeholder="اختیاری ایس ای او عنوان"
+                  />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>SEO Description (English)</span>
+                  <input
+                    name="seoDescription"
+                    placeholder="Optional meta description"
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>SEO Description (Urdu)</span>
+                  <input
+                    name="seoDescriptionUrdu"
+                    dir="rtl"
+                    placeholder="اختیاری میٹا تفصیل"
+                  />
+                </label>
               </div>
               <div className={styles.formSplit}>
                 <label className={styles.field}>
@@ -1646,6 +1723,22 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                       <form action={updateBlogAction} className={styles.editForm}>
                         <input type="hidden" name="id" value={blog.id} />
                         <input type="hidden" name="view" value="blogs" />
+                        <input
+                          type="hidden"
+                          name="existingFeaturedImage"
+                          value={
+                            blog.localeContent &&
+                            typeof blog.localeContent === "object" &&
+                            !Array.isArray(blog.localeContent) &&
+                            typeof (blog.localeContent as Record<string, unknown>)
+                              .featuredImage === "string"
+                              ? String(
+                                  (blog.localeContent as Record<string, unknown>)
+                                    .featuredImage
+                                )
+                              : ""
+                          }
+                        />
                         <div className={styles.formSplit}>
                           <label className={styles.field}>
                             <span>{copy.common.title}</span>
@@ -1657,7 +1750,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                                 "en",
                                 blog.title
                               )}
-                              required
                             />
                           </label>
                           <label className={styles.field}>
@@ -1689,18 +1781,31 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                             <select
                               name="categoryName"
                               defaultValue={
-                                ["Quran", "Tajweed", "Parenting", "Spirituality", "Study Habits"].includes(
-                                  blog.category?.name || ""
-                                )
-                                  ? blog.category?.name || "Quran"
+                                [
+                                  ...PERMANENT_BLOG_CATEGORIES.map((item) => item.value),
+                                  "Quran",
+                                  "Tajweed",
+                                  "Parenting",
+                                  "Spirituality",
+                                  "Study Habits",
+                                ].includes(blog.category?.name || "")
+                                  ? blog.category?.name ||
+                                    "Islamic Reformative & Educational Articles"
                                   : "CUSTOM"
                               }
                             >
-                              <option value="Quran">Quran</option>
-                              <option value="Tajweed">Tajweed</option>
-                              <option value="Parenting">Parenting</option>
-                              <option value="Spirituality">Spirituality</option>
-                              <option value="Study Habits">Study Habits</option>
+                              {PERMANENT_BLOG_CATEGORIES.map((category) => (
+                                <option key={category.slug} value={category.value}>
+                                  {locale === "ur"
+                                    ? category.label.ur
+                                    : category.label.en}
+                                </option>
+                              ))}
+                              <option value="Quran">Quran (Legacy)</option>
+                              <option value="Tajweed">Tajweed (Legacy)</option>
+                              <option value="Parenting">Parenting (Legacy)</option>
+                              <option value="Spirituality">Spirituality (Legacy)</option>
+                              <option value="Study Habits">Study Habits (Legacy)</option>
                               <option value="CUSTOM">{copy.common.customCategory}</option>
                             </select>
                           </label>
@@ -1709,25 +1814,147 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                             <input
                               name="customCategoryName"
                               defaultValue={
-                                ["Quran", "Tajweed", "Parenting", "Spirituality", "Study Habits"].includes(
-                                  blog.category?.name || ""
-                                )
+                                [
+                                  ...PERMANENT_BLOG_CATEGORIES.map((item) => item.value),
+                                  "Quran",
+                                  "Tajweed",
+                                  "Parenting",
+                                  "Spirituality",
+                                  "Study Habits",
+                                ].includes(blog.category?.name || "")
                                   ? ""
                                   : blog.category?.name || ""
                               }
                             />
                           </label>
                         </div>
-                        <label className={styles.field}>
-                          <span>{copy.common.status}</span>
-                          <select name="status" defaultValue={blog.status}>
-                            {statusOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        <div className={styles.formTriple}>
+                          <label className={styles.field}>
+                            <span>{copy.common.status}</span>
+                            <select name="status" defaultValue={blog.status}>
+                              {statusOptions.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className={styles.field}>
+                            <span>Primary Language</span>
+                            <select
+                              name="primaryLanguage"
+                              defaultValue={
+                                blog.localeContent &&
+                                typeof blog.localeContent === "object" &&
+                                !Array.isArray(blog.localeContent) &&
+                                typeof (blog.localeContent as Record<string, unknown>)
+                                  .primaryLanguage === "string"
+                                  ? String(
+                                      (blog.localeContent as Record<string, unknown>)
+                                        .primaryLanguage
+                                    )
+                                  : "en"
+                              }
+                            >
+                              <option value="en">English (LTR)</option>
+                              <option value="ur">Urdu (RTL)</option>
+                              <option value="ar">Arabic (RTL)</option>
+                            </select>
+                          </label>
+                          <label className={styles.field}>
+                            <span>Schedule Publication</span>
+                            <input
+                              type="datetime-local"
+                              name="scheduledFor"
+                              defaultValue={
+                                blog.localeContent &&
+                                typeof blog.localeContent === "object" &&
+                                !Array.isArray(blog.localeContent) &&
+                                typeof (blog.localeContent as Record<string, unknown>)
+                                  .scheduledFor === "string"
+                                  ? String(
+                                      (blog.localeContent as Record<string, unknown>)
+                                        .scheduledFor
+                                    ).slice(0, 16)
+                                  : ""
+                              }
+                            />
+                          </label>
+                        </div>
+                        <div className={styles.formSplit}>
+                          <label className={styles.field}>
+                            <span>Featured Image Upload</span>
+                            <input type="file" name="featuredImageFile" accept="image/*" />
+                          </label>
+                          <label className={styles.field}>
+                            <span>Featured Image URL</span>
+                            <input
+                              name="featuredImageUrl"
+                              defaultValue={
+                                blog.localeContent &&
+                                typeof blog.localeContent === "object" &&
+                                !Array.isArray(blog.localeContent) &&
+                                typeof (blog.localeContent as Record<string, unknown>)
+                                  .featuredImage === "string"
+                                  ? String(
+                                      (blog.localeContent as Record<string, unknown>)
+                                        .featuredImage
+                                    )
+                                  : ""
+                              }
+                            />
+                          </label>
+                        </div>
+                        <div className={styles.formSplit}>
+                          <label className={styles.field}>
+                            <span>SEO Title (English)</span>
+                            <input
+                              name="seoTitleEn"
+                              defaultValue={getLocaleFieldValue(
+                                blog.localeContent,
+                                "seoTitle",
+                                "en"
+                              )}
+                            />
+                          </label>
+                          <label className={styles.field}>
+                            <span>SEO Title (Urdu)</span>
+                            <input
+                              name="seoTitleUr"
+                              dir="rtl"
+                              defaultValue={getLocaleFieldValue(
+                                blog.localeContent,
+                                "seoTitle",
+                                "ur"
+                              )}
+                            />
+                          </label>
+                        </div>
+                        <div className={styles.formSplit}>
+                          <label className={styles.field}>
+                            <span>SEO Description (English)</span>
+                            <input
+                              name="seoDescriptionEn"
+                              defaultValue={getLocaleFieldValue(
+                                blog.localeContent,
+                                "seoDescription",
+                                "en"
+                              )}
+                            />
+                          </label>
+                          <label className={styles.field}>
+                            <span>SEO Description (Urdu)</span>
+                            <input
+                              name="seoDescriptionUr"
+                              dir="rtl"
+                              defaultValue={getLocaleFieldValue(
+                                blog.localeContent,
+                                "seoDescription",
+                                "ur"
+                              )}
+                            />
+                          </label>
+                        </div>
                         <div className={styles.formSplit}>
                           <label className={styles.field}>
                             <span>{copy.common.excerpt}</span>
@@ -1739,7 +1966,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                                 "en",
                                 blog.excerpt
                               )}
-                              required
                             />
                           </label>
                           <label className={styles.field}>
@@ -1768,7 +1994,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                             "en",
                             blog.content
                           )}
-                          required
                         />
                         <StructuredEditor
                           name="contentUr"
@@ -1787,13 +2012,27 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                         </button>
                       </form>
                     </details>
-                    <form action={deleteBlogAction} className={styles.inlineAction}>
-                      <input type="hidden" name="id" value={blog.id} />
-                      <input type="hidden" name="view" value="blogs" />
-                      <button type="submit" className={styles.dangerButton}>
-                        {copy.common.delete}
-                      </button>
-                    </form>
+                    <div className={styles.recordActions}>
+                      <form action={toggleBlogStatusAction} className={styles.inlineAction}>
+                        <input type="hidden" name="id" value={blog.id} />
+                        <input type="hidden" name="view" value="blogs" />
+                        <input
+                          type="hidden"
+                          name="nextStatus"
+                          value={blog.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}
+                        />
+                        <button type="submit" className={styles.secondaryAction}>
+                          {blog.status === "PUBLISHED" ? "Move to Draft" : "Publish"}
+                        </button>
+                      </form>
+                      <form action={deleteBlogAction} className={styles.inlineAction}>
+                        <input type="hidden" name="id" value={blog.id} />
+                        <input type="hidden" name="view" value="blogs" />
+                        <button type="submit" className={styles.dangerButton}>
+                          {copy.common.delete}
+                        </button>
+                      </form>
+                    </div>
                   </div>
                 ))
               ) : (
@@ -1866,14 +2105,45 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                   <input name="price" type="number" min="0" step="1" defaultValue="0" />
                 </label>
               </div>
-              <div className={styles.formSplit}>
+              <div className={styles.formTriple}>
                 <label className={styles.field}>
                   <span>{copy.common.duration}</span>
                   <input name="duration" placeholder="8 Weeks" />
                 </label>
+                <label className={styles.field}>
+                  <span>Display Order</span>
+                  <input name="displayOrder" type="number" min="1" defaultValue="10" />
+                </label>
                 <label className={styles.checkboxField}>
                   <input type="checkbox" name="featured" defaultChecked />
                   <span>{copy.common.featuredHome}</span>
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>Course Image Upload</span>
+                  <input type="file" name="imageFile" accept="image/*" />
+                </label>
+                <label className={styles.field}>
+                  <span>Or Course Image URL</span>
+                  <input name="imageUrl" placeholder="/images/courses/... or https://..." />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>Custom WhatsApp Enrollment Message (EN)</span>
+                  <input
+                    name="whatsappMessage"
+                    placeholder="Assalamu Alaikum, I am interested in enrolling in..."
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>Custom WhatsApp Enrollment Message (UR)</span>
+                  <input
+                    name="whatsappMessageUrdu"
+                    dir="rtl"
+                    placeholder="السلام علیکم، میں اس کورس میں داخلہ لینا چاہتا ہوں..."
+                  />
                 </label>
               </div>
               <div className={styles.formSplit}>
@@ -1928,6 +2198,22 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                       <form action={updateCourseAction} className={styles.editForm}>
                         <input type="hidden" name="id" value={course.id} />
                         <input type="hidden" name="view" value="courses" />
+                        <input
+                          type="hidden"
+                          name="existingImage"
+                          value={
+                            course.localeContent &&
+                            typeof course.localeContent === "object" &&
+                            !Array.isArray(course.localeContent) &&
+                            typeof (course.localeContent as Record<string, unknown>)
+                              .image === "string"
+                              ? String(
+                                  (course.localeContent as Record<string, unknown>)
+                                    .image
+                                )
+                              : ""
+                          }
+                        />
                         <div className={styles.formSplit}>
                           <label className={styles.field}>
                             <span>{copy.common.title}</span>
@@ -1962,14 +2248,83 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                             />
                           </label>
                         </div>
-                        <div className={styles.formSplit}>
+                        <div className={styles.formTriple}>
                           <label className={styles.field}>
                             <span>{copy.common.duration}</span>
                             <input name="duration" defaultValue={course.duration || ""} />
                           </label>
+                          <label className={styles.field}>
+                            <span>Display Order</span>
+                            <input
+                              name="displayOrder"
+                              type="number"
+                              min="1"
+                              defaultValue={
+                                course.localeContent &&
+                                typeof course.localeContent === "object" &&
+                                !Array.isArray(course.localeContent) &&
+                                typeof (course.localeContent as Record<string, unknown>)
+                                  .order === "number"
+                                  ? Number(
+                                      (course.localeContent as Record<string, unknown>)
+                                        .order
+                                    )
+                                  : 999
+                              }
+                            />
+                          </label>
                           <label className={styles.checkboxField}>
                             <input type="checkbox" name="featured" defaultChecked={course.featured} />
                             <span>{copy.common.featuredHome}</span>
+                          </label>
+                        </div>
+                        <div className={styles.formSplit}>
+                          <label className={styles.field}>
+                            <span>Course Image Upload</span>
+                            <input type="file" name="imageFile" accept="image/*" />
+                          </label>
+                          <label className={styles.field}>
+                            <span>Course Image URL</span>
+                            <input
+                              name="imageUrl"
+                              defaultValue={
+                                course.localeContent &&
+                                typeof course.localeContent === "object" &&
+                                !Array.isArray(course.localeContent) &&
+                                typeof (course.localeContent as Record<string, unknown>)
+                                  .image === "string"
+                                  ? String(
+                                      (course.localeContent as Record<string, unknown>)
+                                        .image
+                                    )
+                                  : ""
+                              }
+                            />
+                          </label>
+                        </div>
+                        <div className={styles.formSplit}>
+                          <label className={styles.field}>
+                            <span>Custom WhatsApp Message (EN)</span>
+                            <input
+                              name="whatsappMessageEn"
+                              defaultValue={getLocaleFieldValue(
+                                course.localeContent,
+                                "whatsappMessage",
+                                "en"
+                              )}
+                            />
+                          </label>
+                          <label className={styles.field}>
+                            <span>Custom WhatsApp Message (UR)</span>
+                            <input
+                              name="whatsappMessageUr"
+                              dir="rtl"
+                              defaultValue={getLocaleFieldValue(
+                                course.localeContent,
+                                "whatsappMessage",
+                                "ur"
+                              )}
+                            />
                           </label>
                         </div>
                         <label className={styles.field}>
@@ -1986,13 +2341,27 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                         </button>
                       </form>
                     </details>
-                    <form action={deleteCourseAction} className={styles.inlineAction}>
-                      <input type="hidden" name="id" value={course.id} />
-                      <input type="hidden" name="view" value="courses" />
-                      <button type="submit" className={styles.dangerButton}>
-                        {copy.common.delete}
-                      </button>
-                    </form>
+                    <div className={styles.recordActions}>
+                      <form action={toggleCourseStatusAction} className={styles.inlineAction}>
+                        <input type="hidden" name="id" value={course.id} />
+                        <input type="hidden" name="view" value="courses" />
+                        <input
+                          type="hidden"
+                          name="nextStatus"
+                          value={course.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}
+                        />
+                        <button type="submit" className={styles.secondaryAction}>
+                          {course.status === "PUBLISHED" ? "Deactivate" : "Activate"}
+                        </button>
+                      </form>
+                      <form action={deleteCourseAction} className={styles.inlineAction}>
+                        <input type="hidden" name="id" value={course.id} />
+                        <input type="hidden" name="view" value="courses" />
+                        <button type="submit" className={styles.dangerButton}>
+                          {copy.common.delete}
+                        </button>
+                      </form>
+                    </div>
                   </div>
                 ))
               ) : (
@@ -2317,10 +2686,101 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                   <textarea name="footerTextUrdu" dir="rtl" defaultValue={siteSettingsForm.footerTextUrdu} />
                 </label>
               </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>Upload Website Logo</span>
+                  <input type="file" name="logoFile" accept="image/*" />
+                </label>
+                <label className={styles.field}>
+                  <span>Logo path</span>
+                  <input name="logoSrc" defaultValue={siteSettings.logoSrc} />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>Contact Email</span>
+                  <input name="contactEmail" defaultValue={siteSettings.contact.email} />
+                </label>
+                <label className={styles.field}>
+                  <span>Contact Phone</span>
+                  <input name="contactPhone" defaultValue={siteSettings.contact.phone} />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>WhatsApp Number (International)</span>
+                  <input
+                    name="whatsappNumber"
+                    defaultValue={siteSettings.contact.whatsappNumber}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>WhatsApp Display Number</span>
+                  <input
+                    name="whatsappDisplay"
+                    defaultValue={siteSettings.contact.whatsappDisplay}
+                  />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>SEO Default Title</span>
+                  <input
+                    name="seoDefaultTitle"
+                    defaultValue={siteSettings.seo.defaultTitle}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>SEO Keywords</span>
+                  <input
+                    name="seoKeywords"
+                    defaultValue={siteSettings.seo.keywords}
+                  />
+                </label>
+              </div>
               <label className={styles.field}>
-                <span>Logo path</span>
-                <input name="logoSrc" defaultValue={siteSettings.logoSrc} />
+                <span>SEO Default Description</span>
+                <textarea
+                  name="seoDefaultDescription"
+                  defaultValue={siteSettings.seo.defaultDescription}
+                />
               </label>
+              <div className={styles.formSplit}>
+                <label className={styles.checkboxField}>
+                  <input
+                    type="checkbox"
+                    name="showSlider"
+                    defaultChecked={siteSettings.homepageSections.showSlider}
+                  />
+                  <span>Show Daily Guidance Slider</span>
+                </label>
+                <label className={styles.checkboxField}>
+                  <input
+                    type="checkbox"
+                    name="showCourses"
+                    defaultChecked={siteSettings.homepageSections.showCourses}
+                  />
+                  <span>Show Online Courses Showcase</span>
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.checkboxField}>
+                  <input
+                    type="checkbox"
+                    name="showArticles"
+                    defaultChecked={siteSettings.homepageSections.showArticles}
+                  />
+                  <span>Show Latest Urdu & English Articles</span>
+                </label>
+                <label className={styles.checkboxField}>
+                  <input
+                    type="checkbox"
+                    name="showAskQuestion"
+                    defaultChecked={siteSettings.homepageSections.showAskQuestion}
+                  />
+                  <span>Show Ask a Question Section</span>
+                </label>
+              </div>
               <div className={styles.formTriple}>
                 <label className={styles.field}>
                   <span>YouTube</span>
@@ -2533,6 +2993,144 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     );
   }
 
+  function renderSliderWorkspace() {
+    return (
+      <div className={styles.sectionGrid}>
+        <article className={styles.panel}>
+          <h2>Add Daily Guidance Slide</h2>
+          <form action={saveDailySlideAction} className={styles.form}>
+            <div className={styles.splitFields}>
+              <label>
+                Category
+                <select name="category" defaultValue="hadith">
+                  <option value="hadith">Hadith of the Day</option>
+                  <option value="fiqh">Islamic Fiqh</option>
+                  <option value="arabic">Arabic Literature</option>
+                  <option value="reminder">Daily Reminder</option>
+                </select>
+              </label>
+              <label>
+                Display Order
+                <input name="order" type="number" min={1} defaultValue={sliderSlides.length + 1} />
+              </label>
+            </div>
+            <label>
+              Title (English)
+              <input name="titleEn" required placeholder="Hadith of the Day..." />
+            </label>
+            <label>
+              Title (Urdu)
+              <input name="titleUr" placeholder="آج کی حدیث..." />
+            </label>
+            <label>
+              Title (Arabic)
+              <input name="titleAr" placeholder="حديث اليوم..." />
+            </label>
+            <label>
+              Description (English)
+              <textarea name="descriptionEn" rows={2} placeholder="Short summary or quote..." />
+            </label>
+            <label>
+              Description (Urdu)
+              <textarea name="descriptionUr" rows={2} placeholder="مختصر تفصیل..." />
+            </label>
+            <label>
+              Description (Arabic)
+              <textarea name="descriptionAr" rows={2} placeholder="وصف مختصر..." />
+            </label>
+            <div className={styles.splitFields}>
+              <label>
+                Read More URL
+                <input name="readMoreUrl" defaultValue="/courses" required />
+              </label>
+              <label>
+                Image URL (optional)
+                <input name="imageUrl" defaultValue="/images/hero.webp" />
+              </label>
+            </div>
+            <label>
+              Upload Slide Image (optional)
+              <input name="slideImageFile" type="file" accept="image/png,image/jpeg,image/webp" />
+            </label>
+            <div className={styles.splitFields}>
+              <label>
+                Schedule Start (optional)
+                <input name="startsAt" type="date" />
+              </label>
+              <label>
+                Schedule End (optional)
+                <input name="endsAt" type="date" />
+              </label>
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input name="active" type="checkbox" defaultChecked />
+              <span>Active on Homepage</span>
+            </label>
+            <button type="submit" className={styles.primaryAction}>
+              Save Slide
+            </button>
+          </form>
+        </article>
+
+        <article className={styles.panel}>
+          <h2>Manage Slides ({sliderSlides.length})</h2>
+          <div className={styles.list}>
+            {sliderSlides.map((slide, idx) => (
+              <div key={slide.id} className={styles.listItem}>
+                <div style={{ display: "grid", gap: 8, width: "100%" }}>
+                  <strong>
+                    #{idx + 1} [{slide.category.toUpperCase()}] {slide.title.en || slide.title.ur}
+                  </strong>
+                  <p style={{ margin: 0, fontSize: "0.9rem" }}>
+                    {slide.description.en || slide.description.ur}
+                  </p>
+                  <small>
+                    Status: {slide.active ? "Active" : "Inactive"}
+                    {slide.startsAt ? ` | From ${slide.startsAt}` : ""}
+                    {slide.endsAt ? ` | Until ${slide.endsAt}` : ""}
+                  </small>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <form action={reorderDailySlideAction}>
+                      <input type="hidden" name="id" value={slide.id} />
+                      <input type="hidden" name="direction" value="up" />
+                      <button type="submit" className={styles.quickLink} disabled={idx === 0}>
+                        Move Up
+                      </button>
+                    </form>
+                    <form action={reorderDailySlideAction}>
+                      <input type="hidden" name="id" value={slide.id} />
+                      <input type="hidden" name="direction" value="down" />
+                      <button
+                        type="submit"
+                        className={styles.quickLink}
+                        disabled={idx === sliderSlides.length - 1}
+                      >
+                        Move Down
+                      </button>
+                    </form>
+                    <form action={toggleDailySlideAction}>
+                      <input type="hidden" name="id" value={slide.id} />
+                      <input type="hidden" name="active" value={slide.active ? "false" : "true"} />
+                      <button type="submit" className={styles.quickLink}>
+                        {slide.active ? "Deactivate" : "Activate"}
+                      </button>
+                    </form>
+                    <form action={deleteDailySlideAction}>
+                      <input type="hidden" name="id" value={slide.id} />
+                      <button type="submit" className={styles.quickLink}>
+                        Delete
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.adminSection}>
       <div className={styles.dashboardShell}>
@@ -2655,7 +3253,9 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                   ? renderCourseWorkspace()
                   : view === "books"
                     ? renderBookWorkspace()
-                    : renderSettingsWorkspace()}
+                    : view === "slider"
+                      ? renderSliderWorkspace()
+                      : renderSettingsWorkspace()}
         </div>
       </div>
     </div>

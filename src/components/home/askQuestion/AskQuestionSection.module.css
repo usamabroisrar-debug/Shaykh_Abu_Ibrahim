@@ -1,0 +1,151 @@
+.grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.infoCard,
+.formCard {
+  padding: 32px;
+  border-radius: 24px;
+  border: 1px solid rgba(6, 95, 70, 0.12);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.infoList {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.infoItem {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.infoItem strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+}
+
+.infoItem span {
+  font-size: 0.92rem;
+  color: var(--text-light);
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 7px;
+}
+
+.field label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  font-size: 0.96rem;
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.field textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.whatsappDirect {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border-dark);
+  background: var(--surface-soft);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
+.message,
+.error {
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  font-size: 0.92rem;
+}
+
+.message {
+  background: rgba(34, 197, 94, 0.12);
+  color: var(--success);
+}
+
+.error {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger);
+}
+
+.honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .infoCard,
+  .formCard {
+    padding: 24px 18px;
+  }
+}

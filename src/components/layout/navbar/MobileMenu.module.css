@@ -2,11 +2,19 @@
   position: fixed;
   inset: 0;
   z-index: 200;
+  overflow: hidden;
   pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0.3s ease;
+}
+
+.overlay:not(.open) {
+  display: none;
 }
 
 .overlay.open {
   pointer-events: auto;
+  visibility: visible;
 }
 
 .backdrop {

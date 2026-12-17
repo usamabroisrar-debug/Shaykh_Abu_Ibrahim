@@ -1,53 +1,9 @@
-:root {
-  --font-poppins: "Poppins", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-Regular.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-Medium.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-SemiBold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-Bold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Poppins";
-  src: url("/fonts/Poppins-ExtraBold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 800 900;
-  font-display: swap;
-}
-
 @font-face {
   font-family: "Jameel Noori Nastaleeq Regular";
   src:
-    url("/fonts/JameelNooriNastaleeq.ttf") format("truetype"),
     local("Jameel Noori Nastaleeq Regular"),
-    local("Jameel Noori Nastaleeq");
+    local("Jameel Noori Nastaleeq"),
+    url("/fonts/JameelNooriNastaleeq.ttf") format("truetype");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -89,6 +45,7 @@
   --primary: #065f46;
   --primary-light: #047857;
   --primary-dark: #022c22;
+  --ink-emerald: #064e3b;
 
   --secondary: #0f172a;
 
@@ -99,18 +56,18 @@
   --white: #ffffff;
   --black: #000000;
 
-  --background: #f8fafc;
+  --background: #faf8f3;
   --surface: #ffffff;
-  --surface-soft: #f1f5f9;
+  --surface-soft: #f3efe6;
   --surface-dark: #020617;
 
-  --border: #e2e8f0;
+  --border: #e5dfd2;
   --border-dark: rgba(15, 23, 42, 0.12);
   --border-light: rgba(255, 255, 255, 0.14);
 
   --text: #0f172a;
-  --text-light: #64748b;
-  --text-muted: #94a3b8;
+  --text-light: #475569;
+  --text-muted: #64748b;
   --text-white-soft: rgba(255, 255, 255, 0.82);
 
   --success: #22c55e;
@@ -174,6 +131,7 @@
     "Noto Nastaliq Urdu",
     "Noto Naskh Arabic",
     serif;
+  --font-urdu: var(--urdu-font);
 }
 
 /* ==========================
@@ -184,23 +142,24 @@
   --primary: #10b981;
   --primary-light: #34d399;
   --primary-dark: #047857;
+  --ink-emerald: #ecfdf5;
 
   --gold: #d4af37;
   --gold-light: #facc15;
-  --gold-dark: #eab308;
+  --gold-dark: #facc15;
 
-  --background: #0b1220;
-  --surface: #111a2c;
-  --surface-soft: #16213a;
+  --background: #07111a;
+  --surface: #0f1b28;
+  --surface-soft: #162638;
   --surface-dark: #020617;
 
-  --border: #24324a;
+  --border: #25384d;
   --border-dark: rgba(226, 232, 240, 0.14);
-  --border-light: rgba(255, 255, 255, 0.1);
+  --border-light: rgba(255, 255, 255, 0.12);
 
-  --text: #e8edf5;
-  --text-light: #a7b3c6;
-  --text-muted: #7c8aa3;
+  --text: #f1f5f9;
+  --text-light: #cbd5e1;
+  --text-muted: #94a3b8;
   --text-white-soft: rgba(255, 255, 255, 0.82);
 
   --success: #34d399;
@@ -240,6 +199,7 @@
 
 html {
   min-height: 100%;
+  overflow-x: clip;
   scroll-behavior: smooth;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-height) + 20px);
@@ -248,6 +208,7 @@ html {
 body {
   min-height: 100%;
   margin: 0;
+  overflow-x: clip;
   background: var(--background);
   color: var(--text);
   font-family: var(--body-font);
@@ -617,5 +578,19 @@ html[dir="rtl"] select {
 
   .section {
     padding: 38px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

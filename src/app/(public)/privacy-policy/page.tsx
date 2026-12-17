@@ -1,7 +1,8 @@
-import { cookies } from "next/headers";
 import { UtilityPage } from "@/components/public/utility/UtilityPage";
-import { getLocaleFromCookies } from "@/lib/locale";
+import type { SiteLocale } from "@/lib/locale";
 import { buildMetadata } from "@/lib/metadata";
+
+export const revalidate = 300;
 
 export const metadata = buildMetadata({
   title: "Privacy Policy",
@@ -10,8 +11,7 @@ export const metadata = buildMetadata({
   path: "/privacy-policy",
 });
 
-export default async function PrivacyPolicyRoute() {
-  const locale = getLocaleFromCookies(await cookies());
+export function PrivacyPolicyContent({ locale = "en" }: { locale?: SiteLocale }) {
   const copy = {
     en: {
       eyebrow: "Privacy Policy",
@@ -111,4 +111,8 @@ export default async function PrivacyPolicyRoute() {
       primaryCta={{ label: copy.cta, href: "/contact" }}
     />
   );
+}
+
+export default function PrivacyPolicyRoute() {
+  return <PrivacyPolicyContent locale="en" />;
 }
