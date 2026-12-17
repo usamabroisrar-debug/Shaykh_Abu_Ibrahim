@@ -376,6 +376,11 @@ function getStatusMessage(
     case "blog-create-failed":
     case "blog-delete-failed":
       return { tone: "error", text: copy.notice.blogFailed };
+    case "upload-storage-unavailable":
+      return {
+        tone: "error",
+        text: "File upload storage is not configured or failed. Configure Vercel Blob (BLOB_READ_WRITE_TOKEN) or provide a valid URL instead.",
+      };
     case "course-create-failed":
     case "course-delete-failed":
       return { tone: "error", text: copy.notice.courseFailed };

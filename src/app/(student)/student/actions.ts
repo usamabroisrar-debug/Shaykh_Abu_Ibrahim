@@ -105,7 +105,11 @@ export async function submitAssignmentAction(formData: FormData) {
       formData.get("attachmentFile"),
       "assignments/submissions"
     );
-  } catch {
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code === "UPLOAD_STORAGE_UNAVAILABLE" || code === "BLOB_UPLOAD_FAILED") {
+      redirect("/student?error=upload-storage-unavailable");
+    }
     redirect("/student?error=assignment-submit-failed");
   }
 

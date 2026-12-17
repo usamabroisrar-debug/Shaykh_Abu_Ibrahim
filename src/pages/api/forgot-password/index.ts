@@ -1,6 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { sendPasswordResetEmail } from "@/lib/mailer";
+import {
+  isPasswordResetEmailConfigured,
+  sendPasswordResetEmail,
+} from "@/lib/mailer";
 import {
   checkRateLimit,
   getClientIp,
@@ -36,6 +39,18 @@ export default async function handler(
     });
   }
 
+  if (!isPasswordResetEmailConfigured()) {
+    logSecurityEvent({
+      action: "auth.forgot_password",
+      outcome: "ERROR",
+      detail: "email_provider_not_configured",
+    });
+    return response.status(503).json({
+      message:
+        "Password reset email service is not configured yet. Please contact the academy administrator.",
+    });
+  }
+
   try {
     const parsed = forgotPasswordSchema.safeParse(request.body);
 
@@ -48,11 +63,23 @@ export default async function handler(
     const result = await createPasswordResetToken(parsed.data.email);
 
     if (result) {
-      await sendPasswordResetEmail({
+      const delivery = await sendPasswordResetEmail({
         to: result.email,
         name: result.name,
         rawToken: result.rawToken,
-      }).catch(() => null);
+      });
+
+      if (!delivery.delivered) {
+        logSecurityEvent({
+          action: "auth.forgot_password",
+          outcome: "ERROR",
+          detail: delivery.reason || "email_delivery_failed",
+        });
+        return response.status(503).json({
+          message:
+            "Password reset email could not be delivered right now. Please try again later.",
+        });
+      }
 
       logSecurityEvent({
         action: "auth.forgot_password",

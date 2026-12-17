@@ -122,6 +122,14 @@ function sanitizeFolder(folder: string): string {
   return cleaned.join("/");
 }
 
+export function isVercelDeployment(): boolean {
+  return process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV);
+}
+
+export function isUploadStorageAvailable(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim()) || !isVercelDeployment();
+}
+
 export async function saveUploadedFile(
   value: FormDataEntryValue | null,
   folder: string
@@ -153,20 +161,29 @@ export async function saveUploadedFile(
   const safeFolder = sanitizeFolder(folder);
   const filename = `${Date.now()}-${randomUUID().slice(0, 8)}-${safeName}${safeExt}`;
   const key = `${safeFolder}/${filename}`;
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN?.trim();
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    const blob = await put(key, bytes, {
-      access: "public",
-      addRandomSuffix: true,
-      contentType: normalizedMime || allowedMimes[0],
-    });
+  if (blobToken) {
+    try {
+      const blob = await put(key, bytes, {
+        access: "public",
+        addRandomSuffix: true,
+        contentType: normalizedMime || allowedMimes[0],
+      });
 
-    return {
-      url: blob.url,
-      filename,
-      mimeType: normalizedMime || allowedMimes[0] || null,
-      size: value.size,
-    };
+      return {
+        url: blob.url,
+        filename,
+        mimeType: normalizedMime || allowedMimes[0] || null,
+        size: value.size,
+      };
+    } catch {
+      throw new Error("BLOB_UPLOAD_FAILED");
+    }
+  }
+
+  if (isVercelDeployment()) {
+    throw new Error("UPLOAD_STORAGE_UNAVAILABLE");
   }
 
   const baseDir = path.resolve(process.cwd(), "public", "uploads");

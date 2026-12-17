@@ -60,6 +60,27 @@ function pickStorageText(english: string, urdu: string, arabic = "") {
   return english.trim() || urdu.trim() || arabic.trim();
 }
 
+function isUploadStorageError(error: unknown): boolean {
+  const code = error instanceof Error ? error.message : "";
+  return code === "UPLOAD_STORAGE_UNAVAILABLE" || code === "BLOB_UPLOAD_FAILED";
+}
+
+async function resolveAdminUpload(
+  entry: FormDataEntryValue | null,
+  folder: string,
+  fallbackError: string,
+  view: string
+) {
+  try {
+    return await saveUploadedFile(entry, folder);
+  } catch (error) {
+    if (isUploadStorageError(error)) {
+      redirect(buildAdminRedirect("error=upload-storage-unavailable", view));
+    }
+    redirect(buildAdminRedirect(`error=${fallbackError}`, view));
+  }
+}
+
 function readLocaleInputs(formData: FormData, baseName: string) {
   const english = cleanValue(formData.get(`${baseName}En`)) || cleanValue(formData.get(baseName));
   const urdu = cleanValue(formData.get(`${baseName}Ur`)) || cleanValue(formData.get(`${baseName}Urdu`));
@@ -187,8 +208,11 @@ export async function createBlogAction(formData: FormData) {
   const featuredImageUrl = cleanValue(formData.get("featuredImageUrl"));
 
   if (featuredImageFile instanceof File && featuredImageFile.size > 0) {
-    const saved = await saveUploadedFile(featuredImageFile, "blogs").catch(
-      () => null
+    const saved = await resolveAdminUpload(
+      featuredImageFile,
+      "blogs",
+      "blog-create-failed",
+      view
     );
     if (!saved) {
       redirect(buildAdminRedirect("error=blog-create-failed", view));
@@ -296,8 +320,11 @@ export async function updateBlogAction(formData: FormData) {
     const featuredImageUrl = cleanValue(formData.get("featuredImageUrl"));
 
     if (featuredImageFile instanceof File && featuredImageFile.size > 0) {
-      const saved = await saveUploadedFile(featuredImageFile, "blogs").catch(
-        () => null
+      const saved = await resolveAdminUpload(
+        featuredImageFile,
+        "blogs",
+        "blog-create-failed",
+        view
       );
       if (!saved) {
         redirect(buildAdminRedirect("error=blog-create-failed", view));
@@ -387,7 +414,12 @@ export async function createCourseAction(formData: FormData) {
   const imageFile = formData.get("imageFile");
   const imageUrl = cleanValue(formData.get("imageUrl"));
   if (imageFile instanceof File && imageFile.size > 0) {
-    const saved = await saveUploadedFile(imageFile, "courses").catch(() => null);
+    const saved = await resolveAdminUpload(
+      imageFile,
+      "courses",
+      "course-create-failed",
+      view
+    );
     if (!saved) {
       redirect(buildAdminRedirect("error=course-create-failed", view));
     }
@@ -478,7 +510,12 @@ export async function updateCourseAction(formData: FormData) {
     const imageFile = formData.get("imageFile");
     const imageUrl = cleanValue(formData.get("imageUrl"));
     if (imageFile instanceof File && imageFile.size > 0) {
-      const saved = await saveUploadedFile(imageFile, "courses").catch(() => null);
+      const saved = await resolveAdminUpload(
+        imageFile,
+        "courses",
+        "course-create-failed",
+        view
+      );
       if (!saved) {
         redirect(buildAdminRedirect("error=course-create-failed", view));
       }
@@ -609,6 +646,9 @@ export async function createBookAction(formData: FormData) {
     });
   } catch (error) {
     console.error("Book create failed", error);
+    if (isUploadStorageError(error)) {
+      redirect(buildAdminRedirect("error=upload-storage-unavailable", view));
+    }
     redirect(buildAdminRedirect("error=book-create-failed", view));
   }
 
@@ -684,6 +724,9 @@ export async function updateBookAction(formData: FormData) {
     });
   } catch (error) {
     console.error("Book update failed", error);
+    if (isUploadStorageError(error)) {
+      redirect(buildAdminRedirect("error=upload-storage-unavailable", view));
+    }
     redirect(buildAdminRedirect("error=book-create-failed", view));
   }
 
@@ -698,21 +741,25 @@ export async function saveSiteSettingsAction(formData: FormData) {
   await requireFullAdminAccess();
   const view = "settings";
 
-  try {
-    let logoSrc =
-      cleanValue(formData.get("logoSrc")) || "/images/logo-transparent.webp";
-    const logoFile = formData.get("logoFile");
-    if (logoFile instanceof File && logoFile.size > 0) {
-      const saved = await saveUploadedFile(logoFile, "branding").catch(
-        () => null
-      );
-      if (!saved) {
-        redirect(buildAdminRedirect("error=settings-save-failed", view));
-      }
-      logoSrc = saved.url;
-    } else if (!isSafeUrl(logoSrc)) {
+  let logoSrc =
+    cleanValue(formData.get("logoSrc")) || "/images/logo-transparent.webp";
+  const logoFile = formData.get("logoFile");
+  if (logoFile instanceof File && logoFile.size > 0) {
+    const saved = await resolveAdminUpload(
+      logoFile,
+      "branding",
+      "settings-save-failed",
+      view
+    );
+    if (!saved) {
       redirect(buildAdminRedirect("error=settings-save-failed", view));
     }
+    logoSrc = saved.url;
+  } else if (!isSafeUrl(logoSrc)) {
+    redirect(buildAdminRedirect("error=settings-save-failed", view));
+  }
+
+  try {
 
     await updateSiteSettings({
       brandName: buildLocaleField(
@@ -1260,12 +1307,12 @@ export async function updateLiveClassAction(formData: FormData) {
 export async function createMediaRecordAction(formData: FormData) {
   const user = await requireAdminAccess();
   const view = cleanValue(formData.get("view")) || "operations";
-  let uploadedFile: Awaited<ReturnType<typeof saveUploadedFile>> = null;
-  try {
-    uploadedFile = await saveUploadedFile(formData.get("mediaFile"), "media");
-  } catch {
-    redirect(buildAdminRedirect("error=media-create-failed", view));
-  }
+  const uploadedFile = await resolveAdminUpload(
+    formData.get("mediaFile"),
+    "media",
+    "media-create-failed",
+    view
+  );
   const url = uploadedFile?.url || cleanValue(formData.get("url"));
   const filename = uploadedFile?.filename || cleanValue(formData.get("filename"));
 
@@ -1316,12 +1363,12 @@ export async function saveDailySlideAction(formData: FormData) {
     redirect(buildAdminRedirect("error=slider-save-failed", view));
   }
 
-  let uploadedImage: Awaited<ReturnType<typeof saveUploadedFile>> = null;
-  try {
-    uploadedImage = await saveUploadedFile(formData.get("slideImageFile"), "slider");
-  } catch {
-    redirect(buildAdminRedirect("error=slider-save-failed", view));
-  }
+  const uploadedImage = await resolveAdminUpload(
+    formData.get("slideImageFile"),
+    "slider",
+    "slider-save-failed",
+    view
+  );
 
   const imageUrl = uploadedImage?.url || rawImageUrl || "/images/hero.webp";
   if (!isSafeUrl(imageUrl)) {
