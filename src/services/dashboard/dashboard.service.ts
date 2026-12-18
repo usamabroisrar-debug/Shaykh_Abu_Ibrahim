@@ -11,14 +11,26 @@ import {
 
 const emptyAdminDashboardData = {
   users: 0,
+  metrics: {
+    totalStudents: 0,
+    totalTeachers: 0,
+    publishedCourses: 0,
+    activeEnrollments: 0,
+    totalPaymentsCount: 0,
+    totalCertificatesCount: 0,
+    totalRevenue: 0,
+  },
   userAccounts: [],
   admissions: [],
   courses: [],
+  recentEnrollments: [],
   submissions: [],
   payments: [],
   certificates: [],
   contacts: [],
   liveSessions: [],
+  mediaFiles: [],
+  notifications: [],
 };
 
 async function safeQuery<T>(resolver: () => Promise<T>, fallback: T) {
@@ -265,85 +277,179 @@ export async function getAdminDashboardData() {
     return emptyAdminDashboardData;
   }
 
-  const [users, userAccounts, admissions, courses, submissions, payments, certificates, contacts, liveSessions] =
-    await Promise.all([
-      safeQuery(() => prisma.user.count(), 0),
-      safeQuery(
-        () =>
-          prisma.user.findMany({
-            where: {
-              role: {
-                in: ["STUDENT", "PARENT", "TEACHER"],
-              },
-            },
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              role: true,
-              phone: true,
-              createdAt: true,
-              _count: {
-                select: {
-                  enrollments: true,
-                  teacherCourses: true,
-                  payments: true,
-                  certificates: true,
-                },
-              },
-            },
-            orderBy: [{ role: "asc" }, { createdAt: "desc" }],
-            take: 100,
-          }),
-        []
-      ),
-      getRecentAdmissions(8),
-      getRecentCourses(8),
-      safeQuery(
-        () =>
-          prisma.assignmentSubmission.findMany({
-            include: {
-              assignment: true,
-              student: true,
-            },
-            orderBy: { updatedAt: "desc" },
-            take: 8,
-          }),
-        []
-      ),
-      safeQuery(
-        () =>
-          prisma.payment.findMany({
-            include: {
-              user: true,
-              course: true,
-            },
-            orderBy: { createdAt: "desc" },
-            take: 8,
-          }),
-        []
-      ),
-      safeQuery(
-        () =>
-          prisma.certificate.findMany({
-            orderBy: { issuedAt: "desc" },
-            take: 8,
-          }),
-        []
-      ),
-      getRecentContactSubmissions(8),
-      safeQuery(() => getAdminLiveClassSessions(), []),
-    ]);
-
-  return {
+  const [
     users,
+    totalStudents,
+    totalTeachers,
+    publishedCourses,
+    activeEnrollments,
+    totalPaymentsCount,
+    totalCertificatesCount,
+    paidRevenueAgg,
     userAccounts,
     admissions,
     courses,
+    recentEnrollments,
     submissions,
     payments,
     certificates,
     contacts,
     liveSessions,
+    mediaFiles,
+    notifications,
+  ] = await Promise.all([
+    safeQuery(() => prisma.user.count(), 0),
+    safeQuery(
+      () => prisma.user.count({ where: { role: { in: ["STUDENT", "PARENT"] } } }),
+      0
+    ),
+    safeQuery(() => prisma.user.count({ where: { role: "TEACHER" } }), 0),
+    safeQuery(() => prisma.course.count({ where: { status: "PUBLISHED" } }), 0),
+    safeQuery(() => prisma.enrollment.count({ where: { status: "ACTIVE" } }), 0),
+    safeQuery(() => prisma.payment.count(), 0),
+    safeQuery(() => prisma.certificate.count(), 0),
+    safeQuery(
+      () =>
+        prisma.payment.aggregate({
+          where: { status: "PAID" },
+          _sum: { amount: true },
+        }),
+      { _sum: { amount: null } }
+    ),
+    safeQuery(
+      () =>
+        prisma.user.findMany({
+          where: {
+            role: {
+              in: ["STUDENT", "PARENT", "TEACHER"],
+            },
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            phone: true,
+            createdAt: true,
+            teacherProfile: {
+              select: {
+                localeContent: true,
+                headline: true,
+                expertise: true,
+              },
+            },
+            _count: {
+              select: {
+                enrollments: true,
+                teacherCourses: true,
+                payments: true,
+                certificates: true,
+              },
+            },
+          },
+          orderBy: [{ createdAt: "desc" }],
+          take: 100,
+        }),
+      []
+    ),
+    getRecentAdmissions(12),
+    getRecentCourses(12),
+    safeQuery(
+      () =>
+        prisma.enrollment.findMany({
+          include: {
+            student: { select: { name: true, email: true } },
+            course: { select: { title: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 12,
+        }),
+      []
+    ),
+    safeQuery(
+      () =>
+        prisma.assignmentSubmission.findMany({
+          include: {
+            assignment: true,
+            student: true,
+          },
+          orderBy: { updatedAt: "desc" },
+          take: 10,
+        }),
+      []
+    ),
+    safeQuery(
+      () =>
+        prisma.payment.findMany({
+          include: {
+            user: true,
+            course: true,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 12,
+        }),
+      []
+    ),
+    safeQuery(
+      () =>
+        prisma.certificate.findMany({
+          orderBy: { issuedAt: "desc" },
+          take: 12,
+        }),
+      []
+    ),
+    getRecentContactSubmissions(12),
+    safeQuery(() => getAdminLiveClassSessions(), []),
+    safeQuery(
+      () =>
+        prisma.mediaFile.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        }),
+      []
+    ),
+    safeQuery(
+      () =>
+        prisma.notification.findMany({
+          include: {
+            user: { select: { name: true, email: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        }),
+      []
+    ),
+  ]);
+
+  const rawRevenue = paidRevenueAgg?._sum?.amount;
+  const totalRevenue =
+    typeof rawRevenue === "number"
+      ? rawRevenue
+      : rawRevenue && typeof rawRevenue === "object" && "toNumber" in rawRevenue
+        ? rawRevenue.toNumber()
+        : 0;
+
+  return {
+    users,
+    metrics: {
+      totalStudents,
+      totalTeachers,
+      publishedCourses,
+      activeEnrollments,
+      totalPaymentsCount,
+      totalCertificatesCount,
+      totalRevenue,
+    },
+    userAccounts,
+    admissions,
+    courses,
+    recentEnrollments,
+    submissions,
+    payments,
+    certificates,
+    contacts,
+    liveSessions,
+    mediaFiles,
+    notifications,
   };
 }
