@@ -13,13 +13,15 @@ type RegisterFormProps = {
   locale: SiteLocale;
 };
 
-type RegisterRole = "STUDENT" | "PARENT";
+type RegisterRole = "STUDENT" | "TEACHER";
 
 const copyByLocale = {
   en: {
     accountType: "Account type",
     student: "Student",
-    parent: "Parent",
+    teacher: "Teacher",
+    teacherNotice:
+      "Teacher registrations require administrator approval before accessing the Teacher Portal.",
     fullName: "Full name",
     fullNamePlaceholder: "Muhammad Ahmed",
     email: "Email address",
@@ -43,6 +45,7 @@ const copyByLocale = {
     failed: "Registration could not be completed.",
     networkError: "Unable to create your account right now. Please try again.",
     success: "Account created! Signing you in...",
+    teacherSuccess: "Teacher application submitted! Redirecting to your approval status...",
     creating: "Creating account...",
     create: "Create Account",
     already: "Already have an account?",
@@ -51,7 +54,9 @@ const copyByLocale = {
   ur: {
     accountType: "اکاؤنٹ کی قسم",
     student: "طالب علم",
-    parent: "والدین",
+    teacher: "استاد",
+    teacherNotice:
+      "استاد کے اکاؤنٹ کو ٹیچر پورٹل تک رسائی سے پہلے منتظم کی منظوری درکار ہوتی ہے۔",
     fullName: "پورا نام",
     fullNamePlaceholder: "محمد احمد",
     email: "ای میل ایڈریس",
@@ -75,6 +80,7 @@ const copyByLocale = {
     failed: "رجسٹریشن مکمل نہیں ہو سکی۔",
     networkError: "اس وقت اکاؤنٹ نہیں بن سکا۔ براہ کرم دوبارہ کوشش کریں۔",
     success: "اکاؤنٹ بن گیا! لاگ اِن کیا جا رہا ہے...",
+    teacherSuccess: "استاد کی درخواست جمع ہو گئی! منظوری کے صفحے پر منتقل کیا جا رہا ہے...",
     creating: "اکاؤنٹ بنایا جا رہا ہے...",
     create: "اکاؤنٹ بنائیں",
     already: "کیا آپ کے پاس پہلے سے اکاؤنٹ ہے؟",
@@ -83,7 +89,9 @@ const copyByLocale = {
   ar: {
     accountType: "نوع الحساب",
     student: "طالب",
-    parent: "ولي أمر",
+    teacher: "معلم",
+    teacherNotice:
+      "تتطلب حسابات المعلمين موافقة الإدارة قبل الوصول إلى بوابة المعلم.",
     fullName: "الاسم الكامل",
     fullNamePlaceholder: "محمد أحمد",
     email: "البريد الإلكتروني",
@@ -107,6 +115,7 @@ const copyByLocale = {
     failed: "تعذر إكمال التسجيل.",
     networkError: "تعذر إنشاء الحساب الآن. يرجى المحاولة مرة أخرى.",
     success: "تم إنشاء الحساب! جارٍ تسجيل الدخول...",
+    teacherSuccess: "تم إرسال طلب المعلم! جارٍ التوجيه إلى صفحة حالة الموافقة...",
     creating: "جارٍ إنشاء الحساب...",
     create: "إنشاء الحساب",
     already: "هل لديك حساب بالفعل؟",
@@ -178,6 +187,7 @@ export function RegisterForm({ locale }: RegisterFormProps) {
           name: name.trim(),
           email: email.trim(),
           password,
+          confirmPassword,
           role,
           phone: phone.trim() || undefined,
         }),
@@ -194,7 +204,7 @@ export function RegisterForm({ locale }: RegisterFormProps) {
         return;
       }
 
-      setMessage(copy.success);
+      setMessage(role === "TEACHER" ? copy.teacherSuccess : copy.success);
 
       const signInResult = await signIn("credentials", {
         email: email.trim(),
@@ -203,7 +213,7 @@ export function RegisterForm({ locale }: RegisterFormProps) {
       });
 
       if (signInResult && !signInResult.error) {
-        router.push("/student");
+        router.push(role === "TEACHER" ? "/teacher" : "/student");
         router.refresh();
         return;
       }
@@ -232,13 +242,16 @@ export function RegisterForm({ locale }: RegisterFormProps) {
           </button>
           <button
             type="button"
-            className={`${styles.roleOption} ${role === "PARENT" ? styles.roleOptionActive : ""}`}
-            onClick={() => setRole("PARENT")}
-            aria-pressed={role === "PARENT"}
+            className={`${styles.roleOption} ${role === "TEACHER" ? styles.roleOptionActive : ""}`}
+            onClick={() => setRole("TEACHER")}
+            aria-pressed={role === "TEACHER"}
           >
-            {copy.parent}
+            {copy.teacher}
           </button>
         </div>
+        {role === "TEACHER" ? (
+          <p className={styles.hint}>{copy.teacherNotice}</p>
+        ) : null}
       </div>
 
       <div className={styles.field}>

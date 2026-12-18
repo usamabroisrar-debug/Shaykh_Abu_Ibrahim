@@ -1,3 +1,4 @@
+import { isTeacherApproved } from "@/lib/teacher-approval";
 import { prisma } from "@/lib/prisma";
 import { shouldUseDatabaseReads } from "@/lib/server";
 import { normalizeSlug } from "@/utils/slug";
@@ -163,7 +164,9 @@ async function getDatabaseTeachers() {
 
 export async function getPublicTeachers() {
   const teachers = await getDatabaseTeachers();
-  return teachers.map(mapTeacher);
+  return teachers
+    .filter((teacher) => isTeacherApproved(teacher.teacherProfile?.localeContent))
+    .map(mapTeacher);
 }
 
 export async function getPublicTeacherBySlug(slug: string) {
