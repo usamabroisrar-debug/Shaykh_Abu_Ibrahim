@@ -10,7 +10,7 @@ import { buildMetadata } from "@/lib/metadata";
 export const metadata = buildMetadata({
   title: "Create Account",
   description:
-    "Create a student or parent account at Shaykh Abu Ibrahim Islamic Academy for courses, admissions, and learning progress.",
+    "Create a student or teacher account at Shaykh Abu Ibrahim Islamic Academy for courses, teaching applications, and learning progress.",
   path: "/register",
 });
 
@@ -27,15 +27,15 @@ export default async function RegisterPage() {
       eyebrow: "New account",
       title: "Begin your Islamic learning journey",
       description:
-        "Create a student or parent account in seconds. Course preferences, guardian details, and class schedules can be completed during admission.",
+        "Create a student or teacher account in seconds. Course preferences, teaching details, and class schedules can be completed after registration.",
       benefits: [
         {
           title: "Simple 1-step registration",
           text: "Start with your name, email, and password — no lengthy forms upfront.",
         },
         {
-          title: "Student & parent ready",
-          text: "Track courses, live classes, attendance, and certificates in one place.",
+          title: "Student & teacher portals",
+          text: "Students access courses and live classes; teachers enter a secure approval workflow.",
         },
         {
           title: "Protected academy access",
@@ -51,15 +51,15 @@ export default async function RegisterPage() {
       eyebrow: "نیا اکاؤنٹ",
       title: "اپنا اسلامی تعلیمی سفر شروع کریں",
       description:
-        "چند لمحوں میں طالب علم یا والدین کا اکاؤنٹ بنائیں۔ کورس ترجیحات، سرپرست کی تفصیلات، اور کلاس ٹائمنگ داخلہ فارم میں مکمل کی جا سکتی ہیں۔",
+        "چند لمحوں میں طالب علم یا استاد کا اکاؤنٹ بنائیں۔ کورس ترجیحات اور تدریسی تفصیلات رجسٹریشن کے بعد مکمل کی جا سکتی ہیں۔",
       benefits: [
         {
           title: "آسان ایک مرحلہ رجسٹریشن",
           text: "صرف نام، ای میل، اور پاس ورڈ سے آغاز کریں — طویل فارم کی ضرورت نہیں۔",
         },
         {
-          title: "طلبہ اور والدین کے لیے تیار",
-          text: "کورسز، لائیو کلاسز، حاضری، اور سرٹیفکیٹس ایک ہی جگہ دیکھیں۔",
+          title: "طلبہ اور اساتذہ کے لیے تیار",
+          text: "طلبہ کورسز اور لائیو کلاسز دیکھ سکتے ہیں؛ اساتذہ منظوری کے محفوظ مرحلے میں شامل ہوتے ہیں۔",
         },
         {
           title: "محفوظ اکیڈمی رسائی",
@@ -75,15 +75,15 @@ export default async function RegisterPage() {
       eyebrow: "حساب جديد",
       title: "ابدأ رحلتك في التعلّم الإسلامي",
       description:
-        "أنشئ حساب طالب أو ولي أمر في ثوانٍ. يمكن استكمال تفضيلات الدورات وبيانات ولي الأمر والجدول لاحقًا عند التقديم.",
+        "أنشئ حساب طالب أو معلم في ثوانٍ. يمكن استكمال تفضيلات الدورات وبيانات التدريس لاحقًا.",
       benefits: [
         {
           title: "تسجيل بسيط في خطوة واحدة",
           text: "ابدأ بالاسم والبريد الإلكتروني وكلمة المرور دون نماذج طويلة مسبقًا.",
         },
         {
-          title: "مناسب للطلاب وأولياء الأمور",
-          text: "تابع الدورات والدروس المباشرة والحضور والشهادات في مكان واحد.",
+          title: "بوابة للطلاب والمعلمين",
+          text: "يتابع الطلاب الدورات والدروس المباشرة، ويدخل المعلمون مسار الموافقة الآمن.",
         },
         {
           title: "وصول محمي للأكاديمية",

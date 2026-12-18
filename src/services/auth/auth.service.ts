@@ -70,13 +70,13 @@ export async function registerUser(input: {
   name: string;
   email: string;
   password: string;
-  role: "STUDENT" | "PARENT";
+  role: "STUDENT" | "TEACHER";
   phone?: string;
   guardianName?: string;
   guardianPhone?: string;
   timezone?: string;
 }) {
-  if (input.role !== "STUDENT" && input.role !== "PARENT") {
+  if (input.role !== "STUDENT" && input.role !== "TEACHER") {
     throw new Error("FORBIDDEN_ROLE");
   }
 
@@ -92,12 +92,37 @@ export async function registerUser(input: {
 
   const password = await hash(input.password, 12);
 
+  if (input.role === "TEACHER") {
+    return prisma.user.create({
+      data: {
+        name,
+        email,
+        password,
+        role: "TEACHER",
+        phone: input.phone?.trim() || null,
+        teacherProfile: {
+          create: {
+            localeContent: {
+              approvalStatus: "PENDING",
+              appliedAt: new Date().toISOString(),
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+      },
+    });
+  }
+
   return prisma.user.create({
     data: {
       name,
       email,
       password,
-      role: input.role,
+      role: "STUDENT",
       phone: input.phone?.trim() || null,
       studentProfile: {
         create: {

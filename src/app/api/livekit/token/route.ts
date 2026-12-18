@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { createLiveKitAccessToken } from "@/lib/livekit";
+import { prisma } from "@/lib/prisma";
+import { isTeacherApproved } from "@/lib/teacher-approval";
 import {
   authorizeLiveClassJoin,
   markLiveClassAttendance,
@@ -12,6 +14,22 @@ export async function POST(request: Request) {
 
   if (!session?.user?.id) {
     return NextResponse.json({ message: "Login required." }, { status: 401 });
+  }
+
+  if (session.user.role === "TEACHER") {
+    const profile = await prisma.teacherProfile
+      .findUnique({
+        where: { userId: session.user.id },
+        select: { localeContent: true },
+      })
+      .catch(() => null);
+
+    if (!isTeacherApproved(profile?.localeContent)) {
+      return NextResponse.json(
+        { message: "Teacher account is pending administrator approval." },
+        { status: 403 }
+      );
+    }
   }
 
   const body = await request.json().catch(() => null);

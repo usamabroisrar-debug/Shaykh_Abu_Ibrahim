@@ -1461,3 +1461,95 @@ export async function reorderDailySlideAction(formData: FormData) {
   revalidatePath("/admin");
   redirect(buildAdminRedirect("success=slider-saved", "slider"));
 }
+
+export async function updateTeacherApprovalAction(formData: FormData) {
+  const actor = await requireFullAdminAccess();
+  const userId = cleanValue(formData.get("userId"));
+  const decision = cleanValue(formData.get("approvalStatus")).toUpperCase();
+  const view = cleanValue(formData.get("view")) || "teachers";
+
+  if (!userId || (decision !== "APPROVED" && decision !== "REJECTED")) {
+    redirect(buildAdminRedirect("error=teacher-approval-failed", view));
+  }
+
+  try {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        role: true,
+        teacherProfile: {
+          select: {
+            localeContent: true,
+          },
+        },
+      },
+    });
+
+    if (!targetUser || targetUser.role !== "TEACHER") {
+      redirect(buildAdminRedirect("error=teacher-approval-failed", view));
+    }
+
+    const existingLocaleContent =
+      targetUser.teacherProfile?.localeContent &&
+      typeof targetUser.teacherProfile.localeContent === "object" &&
+      !Array.isArray(targetUser.teacherProfile.localeContent)
+        ? (targetUser.teacherProfile.localeContent as Record<string, unknown>)
+        : {};
+
+    const nextLocaleContent = {
+      ...existingLocaleContent,
+      approvalStatus: decision,
+      reviewedAt: new Date().toISOString(),
+      reviewedById: actor.id,
+    };
+
+    await prisma.teacherProfile.upsert({
+      where: { userId: targetUser.id },
+      update: {
+        localeContent: nextLocaleContent,
+      },
+      create: {
+        userId: targetUser.id,
+        localeContent: nextLocaleContent,
+      },
+    });
+
+    await prisma.notification
+      .create({
+        data: {
+          userId: targetUser.id,
+          title:
+            decision === "APPROVED"
+              ? "Teacher application approved"
+              : "Teacher application update",
+          message:
+            decision === "APPROVED"
+              ? "Your teacher account has been approved by the academy administration. You now have access to the Teacher Portal."
+              : "Your teacher application was not approved. Please contact the academy administration for details.",
+          type: "GENERAL",
+        },
+      })
+      .catch(() => null);
+
+    logSecurityEvent({
+      action: "admin.teacher_approval",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "user",
+      targetId: targetUser.id,
+      detail: decision,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) {
+      throw error;
+    }
+    redirect(buildAdminRedirect("error=teacher-approval-failed", view));
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/teachers");
+  revalidatePath("/teacher");
+  redirect(buildAdminRedirect("success=teacher-approval-updated", view));
+}

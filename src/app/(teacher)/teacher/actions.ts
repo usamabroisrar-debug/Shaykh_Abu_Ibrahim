@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isTeacherApproved } from "@/lib/teacher-approval";
 import {
   createLiveClassSession,
   updateLiveClassSession,
@@ -19,6 +20,15 @@ async function requireTeacherAccess() {
 
   if (!session?.user?.id || session.user.role !== "TEACHER") {
     redirect("/login?next=/teacher");
+  }
+
+  const profile = await prisma.teacherProfile.findUnique({
+    where: { userId: session.user.id },
+    select: { localeContent: true },
+  });
+
+  if (!isTeacherApproved(profile?.localeContent)) {
+    redirect("/teacher?error=approval-pending");
   }
 
   return session.user;

@@ -13,16 +13,25 @@ const optionalText = z.preprocess(
   z.string().trim().optional()
 );
 
-const registerSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(254),
-  password: z.string().min(8).max(128),
-  role: z.enum(["STUDENT", "PARENT"]).default("STUDENT"),
-  phone: optionalText,
-  guardianName: optionalText,
-  guardianPhone: optionalText,
-  timezone: optionalText,
-});
+const registerSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(254),
+    password: z.string().min(8).max(128),
+    confirmPassword: z.string().min(8).max(128).optional(),
+    role: z.enum(["STUDENT", "TEACHER"]).default("STUDENT"),
+    phone: optionalText,
+    guardianName: optionalText,
+    guardianPhone: optionalText,
+    timezone: optionalText,
+  })
+  .refine(
+    (data) => data.confirmPassword === undefined || data.password === data.confirmPassword,
+    {
+      message: "Passwords do not match.",
+      path: ["confirmPassword"],
+    }
+  );
 
 export default async function handler(
   request: NextApiRequest,
@@ -48,7 +57,7 @@ export default async function handler(
     const requestedRole =
       typeof request.body?.role === "string" ? request.body.role.trim().toUpperCase() : undefined;
 
-    if (requestedRole && requestedRole !== "STUDENT" && requestedRole !== "PARENT") {
+    if (requestedRole && requestedRole !== "STUDENT" && requestedRole !== "TEACHER") {
       logSecurityEvent({
         action: "auth.register",
         outcome: "DENIED",
@@ -56,7 +65,7 @@ export default async function handler(
       });
 
       return response.status(403).json({
-        message: "Public registration is only available for students and parents.",
+        message: "Public registration is only available for students and teachers.",
       });
     }
 
@@ -91,7 +100,7 @@ export default async function handler(
 
     if (error instanceof Error && error.message === "FORBIDDEN_ROLE") {
       return response.status(403).json({
-        message: "Public registration is only available for students and parents.",
+        message: "Public registration is only available for students and teachers.",
       });
     }
 

@@ -19,6 +19,8 @@ import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ActionForm } from "@/components/shared";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { auth, getDashboardPath } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { getTeacherApprovalStatus } from "@/lib/teacher-approval";
 import { getThemeFromCookies, type SiteTheme } from "@/lib/theme";
 import { getTeacherDashboardData } from "@/lib/dashboard";
 import {
@@ -197,6 +199,47 @@ export default async function TeacherDashboardPage() {
 
   if (session.user.role !== "TEACHER") {
     redirect(getDashboardPath(session.user.role));
+  }
+
+  const teacherProfile = await prisma.teacherProfile
+    .findUnique({
+      where: { userId: session.user.id },
+      select: { localeContent: true },
+    })
+    .catch(() => null);
+  const approvalStatus = getTeacherApprovalStatus(teacherProfile?.localeContent);
+
+  if (approvalStatus !== "APPROVED") {
+    return (
+      <main className={styles.appShell}>
+        <div className={styles.workspace} style={{ maxWidth: "680px", margin: "48px auto", padding: "24px" }}>
+          <section className={styles.panel}>
+            <div className={styles.panelHeader}>
+              <div>
+                <span className={styles.panelKicker}>Teacher Application</span>
+                <h2>
+                  {approvalStatus === "REJECTED"
+                    ? "Application Not Approved"
+                    : "Pending Administrator Approval"}
+                </h2>
+              </div>
+              <span className={styles.status}>{approvalStatus}</span>
+            </div>
+            <p style={{ margin: "12px 0 20px", lineHeight: 1.6 }}>
+              {approvalStatus === "REJECTED"
+                ? "Your teacher application was not approved. Please contact the academy administration for further assistance."
+                : "Thank you for registering as a teacher. An academy administrator must review and approve your account before you can access courses, assignments, attendance, or live classes."}
+            </p>
+            <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+              <Link href="/" className={styles.feedbackLink}>
+                Return to Homepage
+              </Link>
+              <SignOutButton />
+            </div>
+          </section>
+        </div>
+      </main>
+    );
   }
 
   let dashboard = emptyDashboard;
