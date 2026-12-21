@@ -113,7 +113,14 @@ export function MobileMenu({
       <aside className={styles.drawer}>
         <div className={styles.top}>
           <div className={styles.brand}>
-            <Image src={logoSrc} alt={brandName} width={48} height={48} />
+            <Image
+              src={logoSrc}
+              alt={brandName}
+              width={48}
+              height={48}
+              sizes="48px"
+              style={{ objectFit: "contain" }}
+            />
             <div>
               <strong>{brandName}</strong>
               <span>{subtitle || content.subtitle}</span>
