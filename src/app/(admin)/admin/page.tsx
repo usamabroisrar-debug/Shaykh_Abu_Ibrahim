@@ -19,6 +19,7 @@ import {
   Video,
 } from "lucide-react";
 import { StructuredEditor } from "@/components/admin/StructuredEditor";
+import { DailySliderWorkspace } from "@/components/admin/DailySliderWorkspace";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import {
   resolveLocalizedInlineText,
@@ -3625,139 +3626,13 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
 
   function renderSliderWorkspace() {
     return (
-      <div className={styles.sectionGrid}>
-        <article className={styles.panel}>
-          <h2>Add Daily Guidance Slide</h2>
-          <form action={saveDailySlideAction} className={styles.form}>
-            <div className={styles.splitFields}>
-              <label>
-                Category
-                <select name="category" defaultValue="hadith">
-                  <option value="hadith">Hadith of the Day</option>
-                  <option value="fiqh">Islamic Fiqh</option>
-                  <option value="arabic">Arabic Literature</option>
-                  <option value="reminder">Daily Reminder</option>
-                </select>
-              </label>
-              <label>
-                Display Order
-                <input name="order" type="number" min={1} defaultValue={sliderSlides.length + 1} />
-              </label>
-            </div>
-            <label>
-              Title (English)
-              <input name="titleEn" required placeholder="Hadith of the Day..." />
-            </label>
-            <label>
-              Title (Urdu)
-              <input name="titleUr" placeholder="آج کی حدیث..." />
-            </label>
-            <label>
-              Title (Arabic)
-              <input name="titleAr" placeholder="حديث اليوم..." />
-            </label>
-            <label>
-              Description (English)
-              <textarea name="descriptionEn" rows={2} placeholder="Short summary or quote..." />
-            </label>
-            <label>
-              Description (Urdu)
-              <textarea name="descriptionUr" rows={2} placeholder="مختصر تفصیل..." />
-            </label>
-            <label>
-              Description (Arabic)
-              <textarea name="descriptionAr" rows={2} placeholder="وصف مختصر..." />
-            </label>
-            <div className={styles.splitFields}>
-              <label>
-                Read More URL
-                <input name="readMoreUrl" defaultValue="/courses" required />
-              </label>
-              <label>
-                Image URL (optional)
-                <input name="imageUrl" defaultValue="/images/hero.webp" />
-              </label>
-            </div>
-            <label>
-              Upload Slide Image (optional)
-              <input name="slideImageFile" type="file" accept="image/png,image/jpeg,image/webp" />
-            </label>
-            <div className={styles.splitFields}>
-              <label>
-                Schedule Start (optional)
-                <input name="startsAt" type="date" />
-              </label>
-              <label>
-                Schedule End (optional)
-                <input name="endsAt" type="date" />
-              </label>
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <input name="active" type="checkbox" defaultChecked />
-              <span>Active on Homepage</span>
-            </label>
-            <button type="submit" className={styles.primaryAction}>
-              Save Slide
-            </button>
-          </form>
-        </article>
-
-        <article className={styles.panel}>
-          <h2>Manage Slides ({sliderSlides.length})</h2>
-          <div className={styles.list}>
-            {sliderSlides.map((slide, idx) => (
-              <div key={slide.id} className={styles.listItem}>
-                <div style={{ display: "grid", gap: 8, width: "100%" }}>
-                  <strong>
-                    #{idx + 1} [{slide.category.toUpperCase()}] {slide.title.en || slide.title.ur}
-                  </strong>
-                  <p style={{ margin: 0, fontSize: "0.9rem" }}>
-                    {slide.description.en || slide.description.ur}
-                  </p>
-                  <small>
-                    Status: {slide.active ? "Active" : "Inactive"}
-                    {slide.startsAt ? ` | From ${slide.startsAt}` : ""}
-                    {slide.endsAt ? ` | Until ${slide.endsAt}` : ""}
-                  </small>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <form action={reorderDailySlideAction}>
-                      <input type="hidden" name="id" value={slide.id} />
-                      <input type="hidden" name="direction" value="up" />
-                      <button type="submit" className={styles.quickLink} disabled={idx === 0}>
-                        Move Up
-                      </button>
-                    </form>
-                    <form action={reorderDailySlideAction}>
-                      <input type="hidden" name="id" value={slide.id} />
-                      <input type="hidden" name="direction" value="down" />
-                      <button
-                        type="submit"
-                        className={styles.quickLink}
-                        disabled={idx === sliderSlides.length - 1}
-                      >
-                        Move Down
-                      </button>
-                    </form>
-                    <form action={toggleDailySlideAction}>
-                      <input type="hidden" name="id" value={slide.id} />
-                      <input type="hidden" name="active" value={slide.active ? "false" : "true"} />
-                      <button type="submit" className={styles.quickLink}>
-                        {slide.active ? "Deactivate" : "Activate"}
-                      </button>
-                    </form>
-                    <form action={deleteDailySlideAction}>
-                      <input type="hidden" name="id" value={slide.id} />
-                      <button type="submit" className={styles.quickLink}>
-                        Delete
-                      </button>
-                    </form>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-      </div>
+      <DailySliderWorkspace
+        slides={sliderSlides}
+        saveAction={saveDailySlideAction}
+        deleteAction={deleteDailySlideAction}
+        toggleAction={toggleDailySlideAction}
+        reorderAction={reorderDailySlideAction}
+      />
     );
   }
 
