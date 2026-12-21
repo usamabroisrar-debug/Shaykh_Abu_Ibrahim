@@ -727,23 +727,45 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     year: "numeric",
   }).format(new Date());
 
-  const sidebarLinks = [
-    { view: "overview", label: copy.views.overview, icon: LayoutDashboard },
-    { view: "students", label: copy.views.students, icon: Users },
-    { view: "teachers", label: copy.views.teachers, icon: GraduationCap },
-    { view: "courses", label: copy.views.courses, icon: BookOpen },
-    { view: "enrollments", label: "Enrollments", icon: ClipboardList },
-    { view: "blogs", label: "Articles", icon: FileText },
-    { view: "books", label: copy.views.books, icon: Library },
-    { view: "operations", label: "Admissions & Inquiries", icon: Briefcase },
-    { view: "payments", label: "Payments", icon: CreditCard },
-    { view: "certificates", label: "Certificates", icon: Award },
-    { view: "live-classes", label: "Live Classes", icon: Video },
-    { view: "media", label: "Media Library", icon: ImageIcon },
-    { view: "notifications", label: "Notifications", icon: Bell },
-    { view: "slider", label: "Daily Slider", icon: SlidersHorizontal },
-    { view: "settings", label: "Website Settings", icon: Settings },
-  ] satisfies Array<{ view: WorkspaceView; label: string; icon: typeof LayoutDashboard }>;
+  const sidebarGroups: Array<{
+    label: string;
+    items: Array<{ view: WorkspaceView; label: string; icon: typeof LayoutDashboard }>;
+  }> = [
+    {
+      label: "OVERVIEW",
+      items: [{ view: "overview", label: "Dashboard", icon: LayoutDashboard }],
+    },
+    {
+      label: "ACADEMIC",
+      items: [
+        { view: "students", label: "Students", icon: Users },
+        { view: "teachers", label: "Teachers", icon: GraduationCap },
+        { view: "courses", label: "Courses", icon: BookOpen },
+        { view: "enrollments", label: "Enrollments", icon: ClipboardList },
+        { view: "live-classes", label: "Live Classes", icon: Video },
+      ],
+    },
+    {
+      label: "CONTENT",
+      items: [
+        { view: "blogs", label: "Articles", icon: FileText },
+        { view: "books", label: "Books", icon: Library },
+        { view: "slider", label: "Daily Slider", icon: SlidersHorizontal },
+        { view: "media", label: "Media Library", icon: ImageIcon },
+      ],
+    },
+    {
+      label: "MANAGEMENT",
+      items: [
+        { view: "operations", label: "Admissions & Inquiries", icon: Briefcase },
+        { view: "payments", label: "Payments", icon: CreditCard },
+        { view: "certificates", label: "Certificates", icon: Award },
+        { view: "notifications", label: "Notifications", icon: Bell },
+        { view: "settings", label: "Website Settings", icon: Settings },
+      ],
+    },
+  ];
+  const sidebarLinks = sidebarGroups.flatMap((group) => group.items);
 
   const pendingTeachers = dashboard.userAccounts.filter(
     (user) =>
@@ -751,24 +773,13 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
       getTeacherApprovalStatus(user.teacherProfile?.localeContent) === "PENDING"
   );
 
-  const priorityData = copy.overview.priorityItems.map((item, index) => ({
-    ...item,
-    value:
-      index === 0
-        ? dashboard.admissions.length
-        : index === 1
-          ? dashboard.contacts.length
-          : totalDrafts,
-  }));
-
   function renderWorkspaceHeader(title: string, description: string) {
     return (
       <div className={styles.workspaceHeader}>
         <div>
-          <span className={styles.sectionEyebrow}>{copy.workspace}</span>
           <h2>{title}</h2>
+          <p>{description}</p>
         </div>
-        <p>{description}</p>
       </div>
     );
   }
@@ -802,165 +813,178 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
   }
 
   function renderOverview() {
-    const recentRegistrations = dashboard.userAccounts.slice(0, 6);
+    const recentRegistrations = dashboard.userAccounts.slice(0, 5);
+    const recentEnrollments = dashboard.recentEnrollments.slice(0, 5);
+    const recentActivity = [
+      ...dashboard.admissions.slice(0, 3).map((item) => ({
+        id: `adm-${item.id}`,
+        type: "Admission",
+        title: item.name,
+        detail: item.course || "General inquiry",
+        status: item.status || "NEW",
+        date: item.createdAt,
+      })),
+      ...dashboard.payments.slice(0, 2).map((item) => ({
+        id: `pay-${item.id}`,
+        type: "Payment",
+        title: item.user?.name || "Student",
+        detail: `${item.course?.title || "Tuition"} • ${formatMoney(item.amount, item.currency)}`,
+        status: item.status || "PENDING",
+        date: item.createdAt,
+      })),
+      ...dashboard.contacts.slice(0, 2).map((item) => ({
+        id: `cnt-${item.id}`,
+        type: "Inquiry",
+        title: item.name,
+        detail: item.subject || item.email || "Contact message",
+        status: "RECEIVED",
+        date: item.createdAt,
+      })),
+    ].slice(0, 6);
 
     return (
       <div className={styles.workspaceStack}>
-        {renderWorkspaceHeader(copy.overview.title, copy.overview.description)}
-
         <div className={styles.statsGrid}>
-          <article className={styles.statCard}>
+          <article className={`${styles.statCard} ${styles.statCardPrimary}`}>
             <span>Total Students</span>
             <strong>{dashboard.metrics.totalStudents}</strong>
-            <p>Registered student and legacy parent accounts.</p>
+            <p>Registered student accounts</p>
           </article>
           <article className={styles.statCard}>
             <span>Total Teachers</span>
             <strong>{dashboard.metrics.totalTeachers}</strong>
-            <p>{pendingTeachers.length} pending administrator approval.</p>
+            <p>{pendingTeachers.length} pending approval</p>
           </article>
           <article className={styles.statCard}>
             <span>Published Courses</span>
             <strong>{dashboard.metrics.publishedCourses}</strong>
-            <p>{courses.length} total courses in curriculum.</p>
+            <p>{courses.length} total in catalog</p>
           </article>
           <article className={styles.statCard}>
             <span>Active Enrollments</span>
             <strong>{dashboard.metrics.activeEnrollments}</strong>
-            <p>Current active student course enrollments.</p>
-          </article>
-        </div>
-
-        <div className={styles.statsGrid}>
-          <article className={styles.statCard}>
-            <span>Revenue (Paid)</span>
-            <strong>USD {dashboard.metrics.totalRevenue.toFixed(2)}</strong>
-            <p>{dashboard.metrics.totalPaymentsCount} total payment records.</p>
-          </article>
-          <article className={styles.statCard}>
-            <span>Pending Teachers</span>
-            <strong>{pendingTeachers.length}</strong>
-            <p>Teacher applications awaiting review.</p>
-          </article>
-          <article className={styles.statCard}>
-            <span>Admissions Queue</span>
-            <strong>{dashboard.admissions.length}</strong>
-            <p>Recent admission applications to review.</p>
-          </article>
-          <article className={styles.statCard}>
-            <span>Certificates Issued</span>
-            <strong>{dashboard.metrics.totalCertificatesCount}</strong>
-            <p>Verified completion certificates issued.</p>
+            <p>USD {dashboard.metrics.totalRevenue.toFixed(0)} paid revenue</p>
           </article>
         </div>
 
         <div className={styles.summaryGrid}>
           <article className={styles.surfaceCard}>
             <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>Directory</span>
-                <h3>Recent Registrations</h3>
-              </div>
+              <h3>Recent Registrations</h3>
               <a href="/admin?view=students" className={styles.sectionLink}>
                 View all
               </a>
             </div>
-            <div className={styles.feedList}>
-              {recentRegistrations.length ? (
-                recentRegistrations.map((user) => (
-                  <div key={user.id} className={styles.feedItem}>
-                    <div>
-                      <strong>{user.name || "Unnamed account"}</strong>
-                      <p>{user.email}</p>
-                    </div>
-                    <div className={styles.feedMeta}>
-                      <span className={styles.statusPill}>{user.role}</span>
-                      <small>{formatDate(user.createdAt, locale, copy.meta.recent)}</small>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className={styles.emptyState}>No registrations recorded yet.</div>
-              )}
-            </div>
+            {recentRegistrations.length ? (
+              <div className={styles.tableWrap}>
+                <table className={styles.dataTable}>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Role</th>
+                      <th>Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentRegistrations.map((user) => (
+                      <tr key={user.id}>
+                        <td>
+                          <span className={styles.cellPrimary}>{user.name || "Unnamed"}</span>
+                          <span className={styles.cellSub}>{user.email}</span>
+                        </td>
+                        <td>
+                          <span className={styles.statusPill}>{user.role}</span>
+                        </td>
+                        <td>{formatDate(user.createdAt, locale, copy.meta.recent)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className={styles.emptyState}>No registrations recorded yet.</div>
+            )}
           </article>
 
           <article className={styles.surfaceCard}>
             <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>Academics</span>
-                <h3>Recent Enrollments</h3>
-              </div>
+              <h3>Recent Enrollments</h3>
               <a href="/admin?view=enrollments" className={styles.sectionLink}>
                 View all
               </a>
             </div>
-            <div className={styles.feedList}>
-              {dashboard.recentEnrollments.length ? (
-                dashboard.recentEnrollments.slice(0, 6).map((item) => (
-                  <div key={item.id} className={styles.feedItem}>
-                    <div>
-                      <strong>{item.student?.name || item.student?.email || "Student"}</strong>
-                      <p>{item.course?.title || "Course"}</p>
-                    </div>
-                    <div className={styles.feedMeta}>
-                      <span className={styles.statusPill}>{item.status}</span>
-                      <small>{formatDate(item.createdAt, locale, copy.meta.recent)}</small>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className={styles.emptyState}>No enrollments recorded yet.</div>
-              )}
-            </div>
+            {recentEnrollments.length ? (
+              <div className={styles.tableWrap}>
+                <table className={styles.dataTable}>
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Course</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentEnrollments.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <span className={styles.cellPrimary}>
+                            {item.student?.name || item.student?.email || "Student"}
+                          </span>
+                        </td>
+                        <td>{item.course?.title || "Course"}</td>
+                        <td>
+                          <span className={styles.statusPill}>{item.status}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className={styles.emptyState}>No enrollments recorded yet.</div>
+            )}
           </article>
         </div>
 
-        <div className={styles.summaryGrid}>
-          <article className={styles.surfaceCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.overview.priority}</span>
-                <h3>Recent Activity</h3>
-              </div>
+        <article className={styles.surfaceCard}>
+          <div className={styles.panelHeader}>
+            <h3>Recent Activity</h3>
+            <a href="/admin?view=operations" className={styles.sectionLink}>
+              View admissions & inquiries
+            </a>
+          </div>
+          {recentActivity.length ? (
+            <div className={styles.tableWrap}>
+              <table className={styles.dataTable}>
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Summary</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentActivity.map((act) => (
+                    <tr key={act.id}>
+                      <td>{act.type}</td>
+                      <td>
+                        <span className={styles.cellPrimary}>{act.title}</span>
+                        <span className={styles.cellSub}>{act.detail}</span>
+                      </td>
+                      <td>
+                        <span className={styles.statusPill}>{act.status}</span>
+                      </td>
+                      <td>{formatDate(act.date, locale, copy.meta.recent)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className={styles.priorityList}>
-              {priorityData.map((task) => (
-                <div key={task.label} className={styles.priorityItem}>
-                  <div>
-                    <strong>{task.label}</strong>
-                    <p>{task.hint}</p>
-                  </div>
-                  <span className={styles.priorityValue}>{task.value}</span>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className={styles.surfaceCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.overview.workflowTitle}</span>
-                <h3>{copy.overview.workflowTitle}</h3>
-              </div>
-            </div>
-            <div className={styles.infoBlock}>
-              <div className={styles.infoItem}>
-                <strong>Articles</strong>
-                <span>{filteredBlogs.length} {copy.common.totalItems.toLowerCase()}</span>
-              </div>
-              <div className={styles.infoItem}>
-                <strong>{copy.views.courses}</strong>
-                <span>{filteredCourses.length} {copy.common.totalItems.toLowerCase()}</span>
-              </div>
-              <div className={styles.infoItem}>
-                <strong>{copy.views.books}</strong>
-                <span>{filteredBooks.length} {copy.common.totalItems.toLowerCase()}</span>
-              </div>
-            </div>
-            <p className={styles.workspaceNote}>{copy.overview.workflowText}</p>
-          </article>
-        </div>
+          ) : (
+            <div className={styles.emptyState}>No recent activity recorded yet.</div>
+          )}
+        </article>
       </div>
     );
   }
@@ -1075,87 +1099,86 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
 
         <article className={styles.listCard}>
           <div className={styles.panelHeader}>
-            <div>
-              <span className={styles.sectionEyebrow}>{workspaceTitle} directory</span>
-              <h3>{directoryTitle}</h3>
-            </div>
+            <h3>{directoryTitle}</h3>
             <span className={styles.counterBadge}>{filteredUsers.length}</span>
           </div>
 
-          <div className={styles.recordList}>
-            {filteredUsers.length ? (
-              filteredUsers.map((user) => (
-                <div key={user.id} className={styles.recordItem}>
-                  <div className={styles.recordTop}>
-                    <div>
-                      <strong>{user.name || "Unnamed account"}</strong>
-                      <small className={styles.metaLine}>{user.email}</small>
-                    </div>
-                    <div className={styles.inlineAction}>
-                      <span className={styles.statusPill}>{user.role}</span>
-                      {user.role === "TEACHER" ? (
-                        <span className={styles.statusPill}>
-                          {getTeacherApprovalStatus(user.teacherProfile?.localeContent)}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  {user.role === "TEACHER" ? (
-                    <div className={styles.inlineAction}>
-                      {getTeacherApprovalStatus(user.teacherProfile?.localeContent) !== "APPROVED" ? (
-                        <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
-                          <input type="hidden" name="view" value="teachers" />
-                          <input type="hidden" name="userId" value={user.id} />
-                          <input type="hidden" name="approvalStatus" value="APPROVED" />
-                          <button type="submit" className={styles.miniButton}>
-                            Approve Teacher
-                          </button>
-                        </form>
-                      ) : null}
-                      {getTeacherApprovalStatus(user.teacherProfile?.localeContent) !== "REJECTED" ? (
-                        <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
-                          <input type="hidden" name="view" value="teachers" />
-                          <input type="hidden" name="userId" value={user.id} />
-                          <input type="hidden" name="approvalStatus" value="REJECTED" />
-                          <button type="submit" className={styles.dangerButton}>
-                            Reject
-                          </button>
-                        </form>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  <div className={styles.infoBlock}>
-                    <div className={styles.infoItem}>
-                      <span>Phone</span>
-                      <strong>{user.phone || "Not added"}</strong>
-                    </div>
-                    <div className={styles.infoItem}>
-                      <span>Enrollments</span>
-                      <strong>{user._count?.enrollments ?? 0}</strong>
-                    </div>
-                    <div className={styles.infoItem}>
-                      <span>Assigned courses</span>
-                      <strong>{user._count?.teacherCourses ?? 0}</strong>
-                    </div>
-                    <div className={styles.infoItem}>
-                      <span>Payments</span>
-                      <strong>{user._count?.payments ?? 0}</strong>
-                    </div>
-                    <div className={styles.infoItem}>
-                      <span>Certificates</span>
-                      <strong>{user._count?.certificates ?? 0}</strong>
-                    </div>
-                    <div className={styles.infoItem}>
-                      <span>Joined</span>
-                      <strong>{formatDate(user.createdAt, locale, copy.meta.recent)}</strong>
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className={styles.emptyState}>{emptyText}</div>
-            )}
-          </div>
+          {filteredUsers.length ? (
+            <div className={styles.tableWrap}>
+              <table className={styles.dataTable}>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Role</th>
+                    {kind === "teachers" ? <th>Approval</th> : null}
+                    <th>Phone</th>
+                    <th>{kind === "teachers" ? "Courses" : "Enrollments"}</th>
+                    <th>Joined</th>
+                    {kind === "teachers" ? <th>Actions</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUsers.map((user) => {
+                    const approval =
+                      user.role === "TEACHER"
+                        ? getTeacherApprovalStatus(user.teacherProfile?.localeContent)
+                        : null;
+                    return (
+                      <tr key={user.id}>
+                        <td>
+                          <span className={styles.cellPrimary}>{user.name || "Unnamed account"}</span>
+                          <span className={styles.cellSub}>{user.email}</span>
+                        </td>
+                        <td>
+                          <span className={styles.statusPill}>{user.role}</span>
+                        </td>
+                        {kind === "teachers" ? (
+                          <td>
+                            <span className={styles.statusPill}>{approval}</span>
+                          </td>
+                        ) : null}
+                        <td>{user.phone || "—"}</td>
+                        <td>
+                          {kind === "teachers"
+                            ? user._count?.teacherCourses ?? 0
+                            : user._count?.enrollments ?? 0}
+                        </td>
+                        <td>{formatDate(user.createdAt, locale, copy.meta.recent)}</td>
+                        {kind === "teachers" ? (
+                          <td>
+                            <div className={styles.inlineAction}>
+                              {approval !== "APPROVED" ? (
+                                <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
+                                  <input type="hidden" name="view" value="teachers" />
+                                  <input type="hidden" name="userId" value={user.id} />
+                                  <input type="hidden" name="approvalStatus" value="APPROVED" />
+                                  <button type="submit" className={styles.miniButton}>
+                                    Approve
+                                  </button>
+                                </form>
+                              ) : null}
+                              {approval !== "REJECTED" ? (
+                                <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
+                                  <input type="hidden" name="view" value="teachers" />
+                                  <input type="hidden" name="userId" value={user.id} />
+                                  <input type="hidden" name="approvalStatus" value="REJECTED" />
+                                  <button type="submit" className={styles.dangerButton}>
+                                    Reject
+                                  </button>
+                                </form>
+                              ) : null}
+                            </div>
+                          </td>
+                        ) : null}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className={styles.emptyState}>{emptyText}</div>
+          )}
         </article>
       </div>
     );
@@ -3775,24 +3798,29 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
           </div>
 
           <nav className={styles.sidebarNav}>
-            {sidebarLinks.map((item) => {
-              const Icon = item.icon;
-              return (
-                <a
-                  key={item.view}
-                  href={`/admin?view=${item.view}`}
-                  className={item.view === view ? styles.sidebarLinkActive : styles.sidebarLink}
-                >
-                  <Icon size={17} aria-hidden="true" />
-                  <span>{item.label}</span>
-                </a>
-              );
-            })}
+            {sidebarGroups.map((group) => (
+              <div key={group.label} className={styles.navGroup}>
+                <span className={styles.navGroupLabel}>{group.label}</span>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <a
+                      key={item.view}
+                      href={`/admin?view=${item.view}`}
+                      className={item.view === view ? styles.sidebarLinkActive : styles.sidebarLink}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           <div className={styles.sidebarMeta}>
-            <span className={styles.sidebarLabel}>{copy.role}</span>
-            <strong>{session.user.role}</strong>
+            <span className={styles.sidebarLabel}>{session.user.role}</span>
+            <strong>{session.user.name || "Super Admin"}</strong>
             <p>{session.user.email}</p>
           </div>
 
@@ -3803,54 +3831,27 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
         </aside>
 
         <div className={styles.dashboard}>
-          <div className={styles.heroCard}>
-            <div className={styles.heroContent}>
-              <div className={styles.eyebrowRow}>
-                <span className={styles.eyebrow}>{copy.heroEyebrow}</span>
-                <span className={styles.roleBadge}>
-                  {sidebarLinks.find((item) => item.view === view)?.label || copy.views.overview}
-                </span>
-              </div>
-              <div className={styles.heroHeading}>
-                <div>
-                  <h1>{sidebarLinks.find((item) => item.view === view)?.label || copy.views.overview}</h1>
-                  <p className={styles.heroDate}>{todayLabel}</p>
-                </div>
-              </div>
-              <p className={styles.heroText}>{copy.heroText}</p>
+          <header className={styles.pageHeader}>
+            <div>
+              <h1>
+                {view === "overview"
+                  ? `Welcome back, ${session.user.name || "Admin"}`
+                  : sidebarLinks.find((item) => item.view === view)?.label || "Dashboard"}
+              </h1>
+              <p className={styles.pageSubtitle}>
+                {view === "overview"
+                  ? "Overview of students, teachers, courses, and academy activity."
+                  : `${publishedContent} live items • ${totalDrafts} drafts • ${pendingTeachers.length} pending teacher approvals`}
+              </p>
             </div>
-
-            <div className={styles.heroSide}>
-              <div className={styles.profileCard}>
-                <div>
-                  <span className={styles.profileLabel}>{copy.signedInAs}</span>
-                  <strong>{session.user.name || "Super Admin"}</strong>
-                </div>
-                <span className={styles.profileMeta}>{session.user.email}</span>
-              </div>
-
-              <div className={styles.healthCard}>
-                <div className={styles.healthHeader}>
-                  <strong>{copy.health}</strong>
-                  <span>
-                    {publishedContent} {copy.liveItems}
-                  </span>
-                </div>
-                <div className={styles.healthRow}>
-                  <span>{copy.admissionsQueue}</span>
-                  <strong>{dashboard.admissions.length}</strong>
-                </div>
-                <div className={styles.healthRow}>
-                  <span>Pending teachers</span>
-                  <strong>{pendingTeachers.length}</strong>
-                </div>
-                <div className={styles.healthRow}>
-                  <span>{copy.contentDrafts}</span>
-                  <strong>{totalDrafts}</strong>
-                </div>
-              </div>
+            <div className={styles.headerMeta}>
+              <span className={styles.dateChip}>{todayLabel}</span>
+              <span className={styles.liveBadge}>
+                <span className={styles.liveDot} />
+                Live
+              </span>
             </div>
-          </div>
+          </header>
 
           {notice ? (
             <div className={notice.tone === "success" ? styles.noticeSuccess : styles.noticeError}>
