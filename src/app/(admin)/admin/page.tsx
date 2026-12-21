@@ -991,7 +991,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
 
   function renderUserWorkspace(kind: "students" | "teachers") {
     const students = dashboard.userAccounts.filter((user) => user.role === "STUDENT");
-    const parents = dashboard.userAccounts.filter((user) => user.role === "PARENT");
     const teachers = dashboard.userAccounts.filter((user) => user.role === "TEACHER");
     const baseUsers =
       kind === "students"
@@ -1009,9 +1008,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
 
     const isStudentWorkspace = kind === "students";
     const workspaceTitle = isStudentWorkspace ? "Students" : "Teachers";
-    const workspaceDescription = isStudentWorkspace
-      ? "Manage learner and parent accounts separately from the teacher workspace. Enrollment, payment, and certificate activity is shown from the real database."
-      : "Manage instructor accounts separately from the student workspace. Assigned courses and teaching activity are shown from the real database.";
     const directoryTitle = isStudentWorkspace ? "Student and parent directory" : "Teacher directory";
     const emptyText = isStudentWorkspace
       ? "No student or parent accounts found yet. New registrations will appear here automatically."
@@ -1022,11 +1018,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
             title: "Students",
             description: "Learner accounts registered for courses and dashboards.",
             count: students.length,
-          },
-          {
-            title: "Parents",
-            description: "Guardian accounts connected to student access.",
-            count: parents.length,
           },
           {
             title: "Active enrollments",
@@ -1046,26 +1037,19 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
             count: teachers.length,
           },
           {
+            title: "Pending approval",
+            description: "New teacher applications awaiting review.",
+            count: pendingTeachers.length,
+          },
+          {
             title: "Assigned courses",
             description: "Courses currently connected to teacher accounts.",
             count: teachers.reduce((sum, user) => sum + (user._count?.teacherCourses ?? 0), 0),
-          },
-          {
-            title: "Teacher payments",
-            description: "Payment records attached to teacher user accounts, if any.",
-            count: teachers.reduce((sum, user) => sum + (user._count?.payments ?? 0), 0),
-          },
-          {
-            title: "Teacher records",
-            description: "Live teacher accounts available in the database.",
-            count: teachers.length,
           },
         ];
 
     return (
       <div className={styles.workspaceStack}>
-        {renderWorkspaceHeader(workspaceTitle, workspaceDescription)}
-
         <div className={styles.statsGrid}>
           {userGroups.map((group) => (
             <div key={group.title} className={styles.statCard}>
@@ -1077,7 +1061,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
           <div className={styles.statCard}>
             <span>Total user accounts</span>
             <strong>{dashboard.users}</strong>
-            <p>All registered admins, editors, teachers, students, and parents.</p>
+            <p>All registered admins, editors, teachers, students, and legacy parents.</p>
           </div>
         </div>
 
@@ -3777,6 +3761,42 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     );
   }
 
+  const sidebarContent = (
+    <>
+      <nav className={styles.sidebarNav}>
+        {sidebarGroups.map((group) => (
+          <div key={group.label} className={styles.navGroup}>
+            <span className={styles.navGroupLabel}>{group.label}</span>
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <a
+                  key={item.view}
+                  href={`/admin?view=${item.view}`}
+                  className={item.view === view ? styles.sidebarLinkActive : styles.sidebarLink}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </a>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      <div className={styles.sidebarMeta}>
+        <span className={styles.sidebarLabel}>{session.user.role}</span>
+        <strong>{session.user.name || "Super Admin"}</strong>
+        <p>{session.user.email}</p>
+      </div>
+
+      <div className={styles.sidebarFoot}>
+        <ThemeToggle activeTheme={theme} />
+        <SignOutButton />
+      </div>
+    </>
+  );
+
   return (
     <div className={styles.adminSection}>
       <div className={styles.dashboardShell}>
@@ -3797,37 +3817,14 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
             </div>
           </div>
 
-          <nav className={styles.sidebarNav}>
-            {sidebarGroups.map((group) => (
-              <div key={group.label} className={styles.navGroup}>
-                <span className={styles.navGroupLabel}>{group.label}</span>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <a
-                      key={item.view}
-                      href={`/admin?view=${item.view}`}
-                      className={item.view === view ? styles.sidebarLinkActive : styles.sidebarLink}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                      <span>{item.label}</span>
-                    </a>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+          <div className={styles.sidebarBody}>{sidebarContent}</div>
 
-          <div className={styles.sidebarMeta}>
-            <span className={styles.sidebarLabel}>{session.user.role}</span>
-            <strong>{session.user.name || "Super Admin"}</strong>
-            <p>{session.user.email}</p>
-          </div>
-
-          <div className={styles.sidebarFoot}>
-            <ThemeToggle activeTheme={theme} />
-            <SignOutButton />
-          </div>
+          <details className={styles.mobileSidebarDetails}>
+            <summary className={styles.mobileSidebarSummary}>
+              Menu • {sidebarLinks.find((item) => item.view === view)?.label || "Dashboard"}
+            </summary>
+            <div className={styles.mobileSidebarBody}>{sidebarContent}</div>
+          </details>
         </aside>
 
         <div className={styles.dashboard}>
