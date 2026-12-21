@@ -50,7 +50,7 @@ export function Navbar({
               alt={brandName}
               width={54}
               height={54}
-              priority
+              sizes="54px"
               className={styles.logo}
             />
 

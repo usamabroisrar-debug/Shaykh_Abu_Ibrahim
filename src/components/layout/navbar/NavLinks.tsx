@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { getLocaleContent, type SiteLocale } from "@/lib/locale";

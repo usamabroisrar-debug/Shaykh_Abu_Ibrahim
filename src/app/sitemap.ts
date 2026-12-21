@@ -116,5 +116,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticPages, ...coursePages, ...teacherPages, ...bookPages, ...blogPages];
+  const localizedPages: MetadataRoute.Sitemap = (["ur", "ar"] as const).flatMap((locale) =>
+    ["", "/about", "/courses", "/teachers", "/books", "/blog", "/admission", "/contact"].map(
+      (subPath) => ({
+        url: `${siteConfig.url}/locale/${locale}${subPath}`,
+        lastModified: new Date(),
+        changeFrequency: "weekly" as const,
+        priority: subPath === "" ? 0.9 : 0.75,
+      })
+    )
+  );
+
+  return [...staticPages, ...localizedPages, ...coursePages, ...teacherPages, ...bookPages, ...blogPages];
 }

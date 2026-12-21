@@ -4,16 +4,16 @@ import { type Course, type CourseCategory, type CourseLevel } from "@/data/cours
 import { normalizeSlug } from "@/utils/slug";
 
 const categoryImageMap: Record<CourseCategory, string> = {
-  Qaida: "/images/courses/qaida.png",
-  Nazra: "/images/courses/nazra.png",
-  Hifz: "/images/courses/hifz.png",
-  Tajweed: "/images/courses/tajweed-master.png",
-  Tarjuma: "/images/courses/quran-translation.png",
-  Tafseer: "/images/courses/tafseer-course.png",
-  Hadith: "/images/courses/hadith-studies.png",
-  Fiqh: "/images/courses/fiqh.png",
-  Arabic: "/images/courses/qaida.png",
-  Kids: "/images/courses/qaida.png",
+  Qaida: "/images/courses/qaida.webp",
+  Nazra: "/images/courses/nazra.webp",
+  Hifz: "/images/courses/hifz.webp",
+  Tajweed: "/images/courses/tajweed-master.webp",
+  Tarjuma: "/images/courses/quran-translation.webp",
+  Tafseer: "/images/courses/tafseer-course.webp",
+  Hadith: "/images/courses/hadith-studies.webp",
+  Fiqh: "/images/courses/fiqh.webp",
+  Arabic: "/images/courses/qaida.webp",
+  Kids: "/images/courses/qaida.webp",
 };
 
 function normalizeInstructorName(name?: string | null) {
