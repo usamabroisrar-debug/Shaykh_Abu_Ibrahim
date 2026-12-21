@@ -9,6 +9,7 @@ import {
   SectionTitle,
 } from "@/components/shared";
 import { EnrollmentButton } from "@/components/lms/EnrollmentButton";
+import { siteConfig } from "@/config/site";
 import {
   resolveLocalizedInlineText,
   resolveLocalizedLines,
@@ -89,8 +90,59 @@ export async function CourseDetailPage({ slug, locale = "en" }: CourseDetailPage
     },
   }[locale];
 
+  const localizedTitle = resolveLocalizedInlineText(course.title, locale);
+  const localizedDescription = resolveLocalizedRichText(
+    course.rawDescription || course.description,
+    locale
+  );
+  const courseJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: localizedTitle,
+    description: localizedDescription,
+    url: `${siteConfig.url}${locale === "en" ? "" : `/locale/${locale}`}/courses/${course.slug}`,
+    inLanguage: locale,
+    provider: {
+      "@type": "EducationalOrganization",
+      name: siteConfig.name,
+      url: siteConfig.url,
+    },
+  };
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: siteConfig.url,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Courses",
+        item: `${siteConfig.url}/courses`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: localizedTitle,
+        item: `${siteConfig.url}/courses/${course.slug}`,
+      },
+    ],
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <Section className={styles.hero}>
         <Container className={styles.heroGrid}>
           <div className={styles.copy}>

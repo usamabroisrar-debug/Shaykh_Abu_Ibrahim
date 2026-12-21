@@ -26,7 +26,7 @@ const uiCopy: Record<
   { readMore: string; share: string; copied: string; prev: string; next: string; label: string }
 > = {
   en: {
-    readMore: "Read More",
+    readMore: "Explore Topic",
     share: "Share",
     copied: "Link copied",
     prev: "Previous slide",
@@ -153,7 +153,11 @@ export function DailySlider({ slides, locale }: DailySliderProps) {
               <h2 className={styles.heading}>{title}</h2>
               <p className={styles.description}>{description}</p>
               <div className={styles.actions}>
-                <Link href={current.readMoreUrl || "/courses"} className={styles.readMoreBtn}>
+                <Link
+                  href={current.readMoreUrl || "/courses"}
+                  className={styles.readMoreBtn}
+                  aria-label={`${copy.readMore}: ${title}`}
+                >
                   <span>{copy.readMore}</span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>

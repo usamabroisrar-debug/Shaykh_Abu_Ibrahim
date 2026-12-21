@@ -91,7 +91,7 @@ const copyByLocale: Record<
       "No English articles are published yet. Publish English articles from the Admin Dashboard.",
     allLabel: "All English Articles",
     allHref: "/blog?lang=en",
-    readMore: "Read More",
+    readMore: "Read Article",
     isRtl: false,
   },
   ur: {
@@ -199,7 +199,11 @@ export async function LatestArticlesSection({
                       >
                         {excerpt}
                       </p>
-                      <Link href={`/blog/${post.slug}`} className={styles.readMore}>
+                      <Link
+                        href={`/blog/${post.slug}`}
+                        className={styles.readMore}
+                        aria-label={`${copy.readMore}: ${title}`}
+                      >
                         <span>{copy.readMore}</span>
                         <ArrowRight size={15} />
                       </Link>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Container, Section, SectionTitle } from "@/components/shared";
+import { siteConfig } from "@/config/site";
 import type { SiteLocale } from "@/lib/locale";
 import { getPublicTeacherBySlug, getPublicTeachers } from "@/services/teacher/teacher.service";
 import styles from "./TeacherDetailPage.module.css";
@@ -70,8 +71,55 @@ export async function TeacherDetailPage({ slug, locale = "en" }: TeacherDetailPa
     },
   }[locale];
 
+  const personJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: teacher.name,
+    jobTitle: teacher.designation,
+    description: teacher.summary,
+    url: `${siteConfig.url}/teachers/${teacher.slug}`,
+    knowsLanguage: teacher.languages,
+    worksFor: {
+      "@type": "EducationalOrganization",
+      name: siteConfig.name,
+      url: siteConfig.url,
+    },
+  };
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: siteConfig.url,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Teachers",
+        item: `${siteConfig.url}/teachers`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: teacher.name,
+        item: `${siteConfig.url}/teachers/${teacher.slug}`,
+      },
+    ],
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <Section className={styles.hero}>
         <Container className={styles.heroGrid}>
           <div>
