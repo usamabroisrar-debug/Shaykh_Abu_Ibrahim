@@ -9,8 +9,8 @@ const roleAccess: Record<string, string[]> = {
   "/student": [...protectedRouteAccess.student],
 };
 
-function applySecurityHeaders(response: NextResponse) {
-  response.headers.set("Content-Security-Policy", [
+function applySecurityHeaders(response: NextResponse, isLocalHttp = false) {
+  const cspDirectives = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
@@ -21,14 +21,22 @@ function applySecurityHeaders(response: NextResponse) {
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
-    "upgrade-insecure-requests",
-  ].join("; "));
+  ];
+  if (!isLocalHttp) {
+    cspDirectives.push("upgrade-insecure-requests");
+  }
+  response.headers.set("Content-Security-Policy", cspDirectives.join("; "));
   response.headers.set(
     "Permissions-Policy",
     "camera=(self), microphone=(self), geolocation=(), browsing-topics=(), interest-cohort=()"
   );
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  if (!isLocalHttp) {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains; preload"
+    );
+  }
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-XSS-Protection", "1; mode=block");
@@ -36,6 +44,9 @@ function applySecurityHeaders(response: NextResponse) {
 }
 
 export async function proxy(request: NextRequest) {
+  const isLocalHttp =
+    request.nextUrl.protocol === "http:" &&
+    (request.nextUrl.hostname === "localhost" || request.nextUrl.hostname === "127.0.0.1");
   const token = await getToken({
     req: request,
     secret: process.env.NEXTAUTH_SECRET,
@@ -46,7 +57,7 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/live-class") && !token) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", `${pathname}${search}`);
-    return applySecurityHeaders(NextResponse.redirect(loginUrl));
+    return applySecurityHeaders(NextResponse.redirect(loginUrl), isLocalHttp);
   }
 
   const localeCookie = request.cookies.get("site_locale")?.value;
@@ -63,7 +74,7 @@ export async function proxy(request: NextRequest) {
       `/locale/${localeCookie}${pathname === "/" ? "" : pathname}${search}`,
       request.url
     );
-    return applySecurityHeaders(NextResponse.rewrite(rewriteUrl));
+    return applySecurityHeaders(NextResponse.rewrite(rewriteUrl), isLocalHttp);
   }
 
   const isAuthPage =
@@ -75,6 +86,7 @@ export async function proxy(request: NextRequest) {
   if (isAuthPage && token?.role) {
     return applySecurityHeaders(
       NextResponse.redirect(new URL(getDashboardPath(String(token.role)), request.url)),
+      isLocalHttp
     );
   }
 
@@ -86,17 +98,18 @@ export async function proxy(request: NextRequest) {
     if (!token) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", `${pathname}${search}`);
-      return applySecurityHeaders(NextResponse.redirect(loginUrl));
+      return applySecurityHeaders(NextResponse.redirect(loginUrl), isLocalHttp);
     }
 
     if (!allowedRoles.includes(String(token.role))) {
       return applySecurityHeaders(
         NextResponse.redirect(new URL(getDashboardPath(String(token.role)), request.url)),
+        isLocalHttp
       );
     }
   }
 
-  return applySecurityHeaders(NextResponse.next());
+  return applySecurityHeaders(NextResponse.next(), isLocalHttp);
 }
 
 export const config = {
