@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { SessionProvider, useSession } from "next-auth/react";
 import { useState } from "react";
 import { Button } from "@/components/shared";
 
@@ -10,7 +10,15 @@ type EnrollmentButtonProps = {
   isAuthenticated?: boolean;
 };
 
-export function EnrollmentButton({
+export function EnrollmentButton(props: EnrollmentButtonProps) {
+  return (
+    <SessionProvider refetchOnWindowFocus={false}>
+      <EnrollmentButtonInner {...props} />
+    </SessionProvider>
+  );
+}
+
+function EnrollmentButtonInner({
   courseSlug,
   isAuthenticated,
 }: EnrollmentButtonProps) {
