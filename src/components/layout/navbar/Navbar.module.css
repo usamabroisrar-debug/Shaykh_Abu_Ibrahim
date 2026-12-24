@@ -21,6 +21,24 @@
   padding: 0;
 }
 
+@media (min-width: 1181px) {
+  .container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logoWrap {
+    justify-self: start;
+  }
+
+  .actions {
+    justify-self: end;
+    margin-inline-start: 0;
+  }
+}
+
 .logoWrap {
   display: flex;
   align-items: center;
@@ -166,26 +184,44 @@
 
 .admissionButton {
   height: 38px;
-  padding: 0 12px;
+  min-width: 38px;
+  padding: 0 10px;
   border-radius: 10px;
-  background: var(--gradient-gold);
-  color: #0f172a;
+  background: #25d366;
+  color: #ffffff;
   font-family: var(--body-font);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 0;
   font-size: 0.82rem;
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
+  overflow: hidden;
   box-shadow: var(--shadow-xs);
-  transition: 0.2s ease;
+  transition: padding 0.22s ease, gap 0.22s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.admissionButton:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-gold);
+.admissionLabel {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-width 0.22s ease, opacity 0.18s ease;
+}
+
+.admissionButton:hover,
+.admissionButton:focus-visible {
+  padding: 0 12px;
+  gap: 6px;
+  background: #1ebe5d;
+  box-shadow: 0 6px 18px rgba(37, 211, 102, 0.28);
+}
+
+.admissionButton:hover .admissionLabel,
+.admissionButton:focus-visible .admissionLabel {
+  max-width: 96px;
+  opacity: 1;
 }
 
 .menuButton {
@@ -213,7 +249,25 @@
     gap: 10px;
   }
 
+  @media (min-width: 1181px) {
+  .container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+
   .logoWrap {
+    justify-self: start;
+  }
+
+  .actions {
+    justify-self: end;
+    margin-inline-start: 0;
+  }
+}
+
+.logoWrap {
     padding-inline-end: 8px;
   }
 }
@@ -243,7 +297,25 @@
     gap: 6px;
   }
 
+  @media (min-width: 1181px) {
+  .container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+
   .logoWrap {
+    justify-self: start;
+  }
+
+  .actions {
+    justify-self: end;
+    margin-inline-start: 0;
+  }
+}
+
+.logoWrap {
     padding: 4px;
     gap: 6px;
   }

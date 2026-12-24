@@ -15,6 +15,7 @@ export function SearchBox({ locale }: SearchBoxProps) {
   const { query, setQuery, results } = useSiteSearch();
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const content = getLocaleContent(locale);
 
   useEffect(() => {
@@ -47,9 +48,13 @@ export function SearchBox({ locale }: SearchBoxProps) {
       className={`${styles.wrapper} ${isOpen ? styles.open : ""}`}
       ref={wrapperRef}
     >
-      <div className={styles.search}>
-        <Search size={17} />
+      <div
+        className={styles.search}
+        onClick={() => inputRef.current?.focus()}
+      >
+        <Search size={17} aria-hidden="true" />
         <input
+          ref={inputRef}
           type="search"
           value={query}
           onChange={(event) => {

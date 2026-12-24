@@ -1,41 +1,65 @@
 .wrapper {
   position: relative;
-  width: clamp(128px, 11.5vw, 154px);
-  flex: 0 1 154px;
+  width: auto;
+  flex: 0 0 auto;
   min-width: 0;
 }
 
 .search {
   height: 38px;
-  width: 100%;
-  border: 1px solid var(--border-dark);
+  width: 38px;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--surface);
-  color: var(--text-light);
+  background: var(--surface-soft);
+  color: var(--text);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px 0 10px;
-  transition: 0.25s ease;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  transition: width 0.24s ease, padding 0.24s ease, gap 0.24s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.open .search,
-.search:focus-within {
-  border-color: rgba(6, 95, 70, 0.24);
-  box-shadow: 0 0 0 4px rgba(6, 95, 70, 0.08);
+.wrapper:hover .search,
+.wrapper:focus-within .search,
+.open .search {
+  width: 196px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  background: var(--surface);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(6, 95, 70, 0.08);
+}
+
+.search svg {
+  flex-shrink: 0;
 }
 
 .search input {
-  flex: 1;
+  flex: 0 0 0;
+  width: 0;
   min-width: 0;
   border: 0;
   background: transparent;
   color: var(--text);
   outline: none;
   font-family: var(--body-font);
-  font-size: 0.84rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 600;
   text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.18s ease, width 0.24s ease;
+}
+
+.wrapper:hover .search input,
+.wrapper:focus-within .search input,
+.open .search input {
+  flex: 1;
+  width: 100%;
+  opacity: 1;
 }
 
 :global(body[data-locale="ur"]) .search,
@@ -160,13 +184,7 @@
 }
 
 @media (max-width: 1360px) {
-  .wrapper {
-    width: clamp(158px, 15vw, 190px);
-    flex-basis: 190px;
-  }
-
   .search kbd {
-  display: none;
     display: none;
   }
 }
