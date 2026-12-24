@@ -124,7 +124,8 @@
 
 .loginButton {
   height: 38px;
-  padding: 0 11px;
+  min-width: 38px;
+  padding: 0 10px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
@@ -132,17 +133,35 @@
   font-family: var(--body-font);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 0;
   font-size: 0.82rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: 0.25s ease;
+  overflow: hidden;
+  transition: padding 0.22s ease, gap 0.22s ease, background-color 0.22s ease, border-color 0.22s ease;
 }
 
-.loginButton:hover {
-  background: var(--surface-soft);
-  transform: translateY(-2px);
+.loginLabel {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-width 0.22s ease, opacity 0.18s ease;
+}
+
+.loginButton:hover,
+.loginButton:focus-visible {
+  padding: 0 12px;
+  gap: 6px;
+  background: var(--surface);
+  border-color: var(--primary);
+}
+
+.loginButton:hover .loginLabel,
+.loginButton:focus-visible .loginLabel {
+  max-width: 90px;
+  opacity: 1;
 }
 
 .admissionButton {

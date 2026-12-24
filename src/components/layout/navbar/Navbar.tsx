@@ -76,9 +76,14 @@ export function Navbar({
 
             <ThemeToggle activeTheme={theme} className={styles.themeToggle} />
 
-            <Link href="/login" className={styles.loginButton}>
-              <UserRound size={17} />
-              {content.nav.login}
+            <Link
+              href="/login"
+              className={styles.loginButton}
+              aria-label={content.nav.login}
+              title={content.nav.login}
+            >
+              <UserRound size={17} aria-hidden="true" />
+              <span className={styles.loginLabel}>{content.nav.login}</span>
             </Link>
 
             <a
