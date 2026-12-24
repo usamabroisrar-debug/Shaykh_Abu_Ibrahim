@@ -48,42 +48,53 @@ export function SearchBox({ locale }: SearchBoxProps) {
       className={`${styles.wrapper} ${isOpen ? styles.open : ""}`}
       ref={wrapperRef}
     >
-      <div
-        className={styles.search}
-        onClick={() => inputRef.current?.focus()}
+      <button
+        type="button"
+        className={styles.triggerButton}
+        aria-label={content.search.ariaLabel}
+        aria-expanded={isOpen}
+        title={content.search.placeholder}
+        onClick={() => {
+          setIsOpen((prev) => {
+            const next = !prev;
+            if (next) {
+              window.setTimeout(() => inputRef.current?.focus(), 20);
+            }
+            return next;
+          });
+        }}
       >
         <Search size={17} aria-hidden="true" />
-        <input
-          ref={inputRef}
-          type="search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setIsOpen(true);
-          }}
-          onFocus={() => setIsOpen(true)}
-          placeholder={content.search.placeholder}
-          aria-label={content.search.ariaLabel}
-        />
-        {query ? (
-          <button
-            type="button"
-            className={styles.clearButton}
-            aria-label={content.search.clear}
-            onClick={() => {
-              setQuery("");
-              setIsOpen(false);
-            }}
-          >
-            <X size={15} />
-          </button>
-        ) : (
-          <kbd>Ctrl K</kbd>
-        )}
-      </div>
+      </button>
 
       {isOpen ? (
         <div className={styles.panel}>
+          <div className={styles.search}>
+            <Search size={16} aria-hidden="true" />
+            <input
+              ref={inputRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={content.search.placeholder}
+              aria-label={content.search.ariaLabel}
+            />
+            {query ? (
+              <button
+                type="button"
+                className={styles.clearButton}
+                aria-label={content.search.clear}
+                onClick={() => {
+                  setQuery("");
+                  inputRef.current?.focus();
+                }}
+              >
+                <X size={15} />
+              </button>
+            ) : (
+              <kbd>Ctrl K</kbd>
+            )}
+          </div>
           {!query.trim() ? (
             <div className={styles.emptyState}>
               <strong>{content.search.emptyTitle}</strong>
