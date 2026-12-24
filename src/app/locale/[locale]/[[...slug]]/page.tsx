@@ -14,6 +14,8 @@ import { BlogPage } from "@/components/public/blog/BlogPage";
 import { BookDetailPage } from "@/components/public/books/BookDetailPage";
 import { BooksPage } from "@/components/public/books/BooksPage";
 import { ContactPage } from "@/components/public/contact/ContactPage";
+import { DailyReminderDetailPage } from "@/components/public/reminders/DailyReminderDetailPage";
+import { DailyRemindersArchivePage } from "@/components/public/reminders/DailyRemindersArchivePage";
 import { CourseDetailPage } from "@/components/public/courses/CourseDetailPage";
 import { CoursesPage } from "@/components/public/courses/CoursesPage";
 import { TeacherDetailPage } from "@/components/public/teachers/TeacherDetailPage";
@@ -54,6 +56,7 @@ export async function generateMetadata({
     teachers: { ur: "اساتذہ", ar: "المعلمون" },
     books: { ur: "اسلامی کتب", ar: "الكتب الإسلامية" },
     blog: { ur: "اسلامی مضامین", ar: "المقالات الإسلامية" },
+    "daily-reminders": { ur: "روزانہ یاددہانیاں", ar: "التذكيرات اليومية" },
     about: { ur: "تعارف اکیڈمی", ar: "من نحن" },
     admission: { ur: "آن لائن داخلہ", ar: "القبول والتسجيل" },
     contact: { ur: "رابطہ", ar: "تواصل معنا" },
@@ -109,6 +112,9 @@ export default async function LocalizedPublicRoute({
       case "blog":
         content = <BlogPage locale={resolvedLocale} />;
         break;
+      case "daily-reminders":
+        content = <DailyRemindersArchivePage locale={resolvedLocale} />;
+        break;
       case "admission":
         content = <AdmissionPageContent locale={resolvedLocale} />;
         break;
@@ -140,6 +146,9 @@ export default async function LocalizedPublicRoute({
         break;
       case "blog":
         content = <BlogDetailPage slug={itemSlug} locale={resolvedLocale} />;
+        break;
+      case "daily-reminders":
+        content = <DailyReminderDetailPage slug={itemSlug} locale={resolvedLocale} />;
         break;
       default:
         notFound();

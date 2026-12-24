@@ -26,7 +26,9 @@ const mobileCopyByLocale: Record<
     courses: string;
     askQuestion: string;
     about: string;
+    dailyReminders: string;
     books: string;
+    contact: string;
     admission: string;
     login: string;
     whatsapp: string;
@@ -40,7 +42,9 @@ const mobileCopyByLocale: Record<
     courses: "Online Courses",
     askQuestion: "Ask a Question",
     about: "About",
+    dailyReminders: "Daily Reminders",
     books: "Books",
+    contact: "Contact",
     admission: "Admission",
     login: "Login",
     whatsapp: `WhatsApp (${siteConfig.whatsappDisplay})`,
@@ -53,7 +57,9 @@ const mobileCopyByLocale: Record<
     courses: "آن لائن کورسز",
     askQuestion: "سوال پوچھیں",
     about: "تعارف",
+    dailyReminders: "روزانہ یاددہانیاں",
     books: "کتب",
+    contact: "رابطہ",
     admission: "داخلہ",
     login: "لاگ اِن",
     whatsapp: `واٹس ایپ (${siteConfig.whatsappDisplay})`,
@@ -66,7 +72,9 @@ const mobileCopyByLocale: Record<
     courses: "الدورات",
     askQuestion: "اسأل سؤالاً",
     about: "من نحن",
+    dailyReminders: "التذكيرات اليومية",
     books: "الكتب",
+    contact: "تواصل",
     admission: "القبول",
     login: "تسجيل الدخول",
     whatsapp: `واتساب (${siteConfig.whatsappDisplay})`,
@@ -87,12 +95,14 @@ export function MobileMenu({
   const copy = mobileCopyByLocale[locale];
   const links = [
     { label: copy.home, href: "/" },
+    { label: copy.about, href: "/about" },
+    { label: copy.courses, href: "/courses" },
     { label: copy.urduArticles, href: "/blog?lang=ur" },
     { label: copy.englishArticles, href: "/blog?lang=en" },
-    { label: copy.courses, href: "/courses" },
-    { label: copy.askQuestion, href: "/#ask-question" },
-    { label: copy.about, href: "/about" },
+    { label: copy.dailyReminders, href: "/daily-reminders" },
     { label: copy.books, href: "/books" },
+    { label: copy.contact, href: "/contact" },
+    { label: copy.askQuestion, href: "/#ask-question" },
     { label: copy.admission, href: "/admission" },
     { label: copy.login, href: "/login" },
   ];

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { StructuredEditor } from "@/components/admin/StructuredEditor";
 import { DailySliderWorkspace } from "@/components/admin/DailySliderWorkspace";
+import { DailyRemindersWorkspace } from "@/components/admin/DailyRemindersWorkspace";
 import { UserDeleteButton } from "@/components/admin/UserDeleteButton";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import {
@@ -41,6 +42,7 @@ import {
   getSiteSettings,
 } from "@/services/settings/site-settings.service";
 import { getAllDailyGuidanceSlides } from "@/services/slider/daily-slider.service";
+import { getAdminReminders } from "@/services/reminder/daily-reminder.service";
 import {
   createBookAction,
   createBlogAction,
@@ -54,15 +56,18 @@ import {
   deleteBookAction,
   deleteBlogAction,
   deleteCourseAction,
+  deleteDailyReminderAction,
   deleteDailySlideAction,
   deleteUserAccountAction,
   issueCertificateAction,
   reorderDailySlideAction,
+  saveDailyReminderAction,
   saveDailySlideAction,
   saveHomepageHeroSettingsAction,
   saveSiteSettingsAction,
   toggleBlogStatusAction,
   toggleCourseStatusAction,
+  toggleDailyReminderStatusAction,
   toggleDailySlideAction,
   updateAdmissionStatusAction,
   updateBookAction,
@@ -212,6 +217,7 @@ type WorkspaceView =
   | "media"
   | "notifications"
   | "operations"
+  | "reminders"
   | "slider"
   | "settings";
 
@@ -234,6 +240,7 @@ const workspaceViews: WorkspaceView[] = [
   "media",
   "notifications",
   "operations",
+  "reminders",
   "slider",
   "settings",
 ];
@@ -633,13 +640,14 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     // Keep the admin workspace available while database content is still sparse.
   }
 
-  const [blogs, courses, books, siteSettings, heroSettings, sliderSlides] = await Promise.all([
+  const [blogs, courses, books, siteSettings, heroSettings, sliderSlides, adminReminders] = await Promise.all([
     getAdminBlogs(),
     getAdminCourses(),
     getAdminBooks(),
     getSiteSettings(),
     getHomepageHeroSettings(),
     getAllDailyGuidanceSlides(),
+    getAdminReminders(),
   ]);
   const adminBrandName = resolveLocalizedInlineText(siteSettings.brandName, locale);
   const siteSettingsForm = {
@@ -753,6 +761,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
       items: [
         { view: "blogs", label: "Articles", icon: FileText },
         { view: "books", label: "Books", icon: Library },
+        { view: "reminders", label: "Daily Reminders", icon: BookOpen },
         { view: "slider", label: "Daily Slider", icon: SlidersHorizontal },
         { view: "media", label: "Media Library", icon: ImageIcon },
       ],
@@ -2710,6 +2719,16 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
               </div>
               <div className={styles.formSplit}>
                 <label className={styles.field}>
+                  <span>Author</span>
+                  <input name="author" placeholder="Author or compiler name" />
+                </label>
+                <label className={styles.field}>
+                  <span>Language</span>
+                  <input name="language" placeholder="English / Urdu / Arabic" />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
                   <span>{copy.common.slug}</span>
                   <input name="slug" placeholder="auto-generate-ho-jayega" />
                 </label>
@@ -3039,6 +3058,16 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                 <label className={styles.field}>
                   <span>{copy.common.titleUrdu}</span>
                   <input name="titleUrdu" dir="rtl" placeholder="Urdu book title" />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>Author</span>
+                  <input name="author" placeholder="Author or compiler name" />
+                </label>
+                <label className={styles.field}>
+                  <span>Language</span>
+                  <input name="language" placeholder="English / Urdu / Arabic" />
                 </label>
               </div>
               <div className={styles.formSplit}>
@@ -3631,6 +3660,17 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     );
   }
 
+  function renderRemindersWorkspace() {
+    return (
+      <DailyRemindersWorkspace
+        reminders={adminReminders}
+        saveAction={saveDailyReminderAction}
+        toggleAction={toggleDailyReminderStatusAction}
+        deleteAction={deleteDailyReminderAction}
+      />
+    );
+  }
+
   function renderSliderWorkspace() {
     return (
       <DailySliderWorkspace
@@ -3764,7 +3804,9 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                                   ? renderMediaWorkspace()
                                   : view === "notifications"
                                     ? renderNotificationsWorkspace()
-                                    : view === "slider"
+                                    : view === "reminders"
+                                      ? renderRemindersWorkspace()
+                                      : view === "slider"
                                       ? renderSliderWorkspace()
                                       : renderSettingsWorkspace()}
         </div>

@@ -4,103 +4,194 @@ import { Card, Container, Section } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
 import type { SiteLocale } from "@/lib/locale";
-import { getPublicBooks } from "@/services/book/book.service";
+import { getPublicBooksFiltered } from "@/services/book/book.service";
 import styles from "./BooksPage.module.css";
 
-export async function BooksPage({ locale = "en" }: { locale?: SiteLocale }) {
-  const books = await getPublicBooks();
+const BOOK_CATEGORIES = ["Quran", "Aqidah", "Fiqh", "Character"] as const;
+
+export async function BooksPage({
+  locale = "en",
+  searchParams,
+}: {
+  locale?: SiteLocale;
+  searchParams?: { category?: string; q?: string };
+}) {
+  const category = typeof searchParams?.category === "string" ? searchParams.category : "";
+  const query = typeof searchParams?.q === "string" ? searchParams.q : "";
+  const books = await getPublicBooksFiltered({ category, query });
+
   const copy = {
     en: {
       eyebrow: "Books",
-      title: "Guided reading resources and study companions for academy students",
+      title: "Islamic Library & Study Companions",
       description:
-        "Browse the academy's developing digital library of practical references, workbooks, and supporting materials.",
-      preview: "Preview",
+        "Browse published academy books, workbooks, and verified study companions across Quran, Aqidah, Fiqh, and character.",
+      all: "All",
+      searchPlaceholder: "Search title, author, or topic...",
+      filterBtn: "Search",
+      preview: "Details",
+      readPdf: "Read PDF",
       download: "Download",
       pages: "pages",
+      by: "Author",
+      empty:
+        "No published books are available yet. Approved books and study resources will appear here once published.",
     },
     ur: {
       eyebrow: "کتب",
-      title: "اکیڈمی طلبہ کے لیے رہنمائی پر مبنی مطالعہ وسائل",
+      title: "اسلامی لائبریری اور مطالعہ کتب",
       description:
-        "عملی حوالہ جات، ورک بکس، اور معاون تعلیمی مواد پر مشتمل اکیڈمی کی ڈیجیٹل لائبریری دیکھیں۔",
-      preview: "پری ویو",
+        "قرآن، عقیدہ، فقہ اور اخلاق پر مشتمل اکیڈمی کی شائع شدہ کتب اور ورک بکس دیکھیں۔",
+      all: "تمام",
+      searchPlaceholder: "کتاب، مصنف یا موضوع تلاش کریں...",
+      filterBtn: "تلاش",
+      preview: "تفصیلات",
+      readPdf: "پی ڈی ایف پڑھیں",
       download: "ڈاؤن لوڈ",
       pages: "صفحات",
+      by: "مصنف",
+      empty: "ابھی کوئی شائع شدہ کتاب دستیاب نہیں۔ منظوری کے بعد کتب یہاں ظاہر ہوں گی۔",
     },
     ar: {
       eyebrow: "الكتب",
-      title: "موارد قراءة موجهة لطلاب الأكاديمية",
+      title: "المكتبة الإسلامية وموارد الدراسة",
       description:
-        "تصفح مكتبة الأكاديمية الرقمية من المراجع العملية ودفاتر العمل والمواد المساندة.",
-      preview: "معاينة",
+        "تصفح الكتب المنشورة ودفاتر العمل والمراجع التعليمية المعتمدة في القرآن والعقيدة والفقه والأخلاق.",
+      all: "الكل",
+      searchPlaceholder: "ابحث بالعنوان أو المؤلف أو الموضوع...",
+      filterBtn: "بحث",
+      preview: "التفاصيل",
+      readPdf: "قراءة PDF",
       download: "تنزيل",
       pages: "صفحة",
+      by: "المؤلف",
+      empty: "لا توجد كتب منشورة حالياً. ستظهر الكتب المعتمدة هنا بعد نشرها.",
     },
   }[locale];
+
+  const baseRoute = locale === "en" ? "/books" : `/locale/${locale}/books`;
+
+  function buildUrl(nextCat: string) {
+    const sp = new URLSearchParams();
+    if (nextCat) sp.set("category", nextCat);
+    if (query) sp.set("q", query);
+    const qs = sp.toString();
+    return qs ? `${baseRoute}?${qs}` : baseRoute;
+  }
 
   return (
     <>
       <PageHero eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
 
       <Section variant="white">
-        <Container className={styles.grid}>
-          {books.map((book) => (
-            <Card key={book.id} className={styles.card}>
-              {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
-                <Image
-                  src={book.coverUrl}
-                  alt={resolveLocalizedInlineText(book.title, locale)}
-                  width={600}
-                  height={360}
-                  sizes="(max-width: 768px) calc(100vw - 48px), 33vw"
-                  className={styles.cover}
-                  style={{ objectFit: "cover" }}
-                />
-              ) : book.coverUrl ? (
-                <span
-                  className={styles.cover}
-                  style={{ backgroundImage: `url("${book.coverUrl}")` }}
-                  aria-hidden="true"
-                />
-              ) : null}
+        <Container>
+          <div className={styles.controls}>
+            <div className={styles.filterPills}>
+              <Link
+                href={buildUrl("")}
+                className={`${styles.pill} ${!category ? styles.pillActive : ""}`}
+              >
+                {copy.all}
+              </Link>
+              {BOOK_CATEGORIES.map((cat) => (
+                <Link
+                  key={cat}
+                  href={buildUrl(cat)}
+                  className={`${styles.pill} ${
+                    category.toLowerCase() === cat.toLowerCase() ? styles.pillActive : ""
+                  }`}
+                >
+                  {cat}
+                </Link>
+              ))}
+            </div>
 
-              <div className={styles.content}>
-                <span className={styles.category}>
-                  {resolveLocalizedInlineText(book.category, locale) || book.category}
-                </span>
-                <h2>{resolveLocalizedInlineText(book.title, locale)}</h2>
-                <p>{resolveLocalizedRichText(book.summary, locale)}</p>
-                <div className={styles.meta}>
-                  <span>{resolveLocalizedInlineText(book.format, locale)}</span>
-                  <span>
-                    {book.pages} {copy.pages}
-                  </span>
-                </div>
-                <div className={styles.actions}>
-                  {book.fileUrl ? (
-                    <a
-                      href={book.fileUrl}
-                      className={styles.link}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {copy.preview}
-                    </a>
-                  ) : (
-                    <Link href={`/books/${book.slug}`} className={styles.link}>
-                      {copy.preview}
-                    </Link>
-                  )}
-                  {book.fileUrl ? (
-                    <a href={book.fileUrl} className={styles.downloadLink} download>
-                      {copy.download}
-                    </a>
+            <form action={baseRoute} method="get" className={styles.searchForm}>
+              {category ? <input type="hidden" name="category" value={category} /> : null}
+              <input
+                type="search"
+                name="q"
+                defaultValue={query}
+                placeholder={copy.searchPlaceholder}
+                className={styles.searchInput}
+              />
+              <button type="submit" className={styles.searchBtn}>
+                {copy.filterBtn}
+              </button>
+            </form>
+          </div>
+
+          {books.length ? (
+            <div className={styles.grid}>
+              {books.map((book) => (
+                <Card key={book.id} className={styles.card}>
+                  {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
+                    <Image
+                      src={book.coverUrl}
+                      alt={resolveLocalizedInlineText(book.title, locale)}
+                      width={600}
+                      height={360}
+                      sizes="(max-width: 768px) calc(100vw - 48px), 33vw"
+                      className={styles.cover}
+                      style={{ objectFit: "cover" }}
+                    />
+                  ) : book.coverUrl ? (
+                    <span
+                      className={styles.cover}
+                      style={{ backgroundImage: `url("${book.coverUrl}")` }}
+                      aria-hidden="true"
+                    />
                   ) : null}
-                </div>
-              </div>
-            </Card>
-          ))}
+
+                  <div className={styles.content}>
+                    <div className={styles.badgesRow}>
+                      <span className={styles.category}>
+                        {resolveLocalizedInlineText(book.category, locale) || book.category}
+                      </span>
+                      {book.language ? (
+                        <span className={styles.langPill}>{book.language}</span>
+                      ) : null}
+                    </div>
+                    <h2>{resolveLocalizedInlineText(book.title, locale)}</h2>
+                    {book.author ? (
+                      <p className={styles.authorLine}>
+                        {copy.by}: {book.author}
+                      </p>
+                    ) : null}
+                    <p>{resolveLocalizedRichText(book.summary, locale)}</p>
+                    <div className={styles.meta}>
+                      <span>{resolveLocalizedInlineText(book.format, locale)}</span>
+                      <span>
+                        {book.pages} {copy.pages}
+                      </span>
+                    </div>
+                    <div className={styles.actions}>
+                      <Link href={`/books/${book.slug}`} className={styles.link}>
+                        {copy.preview}
+                      </Link>
+                      {book.fileUrl ? (
+                        <>
+                          <a
+                            href={book.fileUrl}
+                            className={styles.link}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {copy.readPdf}
+                          </a>
+                          <a href={book.fileUrl} className={styles.downloadLink} download>
+                            {copy.download}
+                          </a>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyState}>{copy.empty}</div>
+          )}
         </Container>
       </Section>
     </>

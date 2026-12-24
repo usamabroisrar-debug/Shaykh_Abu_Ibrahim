@@ -19,6 +19,14 @@ import {
   type DailySlideCategory,
 } from "@/services/slider/daily-slider.service";
 import {
+  deleteAdminReminder,
+  getAdminReminders,
+  toggleAdminReminderStatus,
+  upsertAdminReminder,
+  type DailyReminderCategory,
+  type DailyReminderRecord,
+} from "@/services/reminder/daily-reminder.service";
+import {
   createLiveClassSession,
   updateLiveClassSession,
 } from "@/services/live-class/live-class.service";
@@ -627,6 +635,8 @@ export async function createBookAction(formData: FormData) {
     await createAdminBook({
       title: storageTitle,
       slug: cleanValue(formData.get("slug")),
+      author: cleanValue(formData.get("author")),
+      language: cleanValue(formData.get("language")),
       category: cleanValue(formData.get("category")) || "Quran",
       format: cleanValue(formData.get("format")) || "PDF Guide",
       pages: Number(formData.get("pages") || 1),
@@ -704,6 +714,8 @@ export async function updateBookAction(formData: FormData) {
       id: cleanValue(formData.get("id")),
       title: storageTitle,
       slug: cleanValue(formData.get("slug")),
+      author: cleanValue(formData.get("author")),
+      language: cleanValue(formData.get("language")),
       category: cleanValue(formData.get("category")) || "Quran",
       format: cleanValue(formData.get("format")) || "PDF Guide",
       pages: Number(formData.get("pages") || 1),
@@ -1699,6 +1711,183 @@ export async function deleteUserAccountAction(formData: FormData): Promise<{
     return {
       ok: false,
       message: "Unable to remove account. Please try again.",
+    };
+  }
+}
+
+export type DailyReminderActionResult = {
+  ok: boolean;
+  kind: "success" | "error" | "info";
+  message: string;
+  reminders?: DailyReminderRecord[];
+};
+
+export async function saveDailyReminderAction(
+  formData: FormData
+): Promise<DailyReminderActionResult> {
+  const actor = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id")) || undefined;
+  const rawCat = cleanValue(formData.get("category")).toUpperCase();
+  const category = (["QURAN", "HADITH", "FIQH", "NASEEHAH", "QUOTE"].includes(rawCat)
+    ? rawCat
+    : "HADITH") as DailyReminderCategory;
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const status = (rawStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  const title = cleanValue(formData.get("title"));
+  if (!title) {
+    return { ok: false, kind: "error", message: "Reminder title is required." };
+  }
+
+  try {
+    const saved = await upsertAdminReminder({
+      id,
+      category,
+      title,
+      shortDescription: cleanValue(formData.get("shortDescription")),
+      arabicText: cleanValue(formData.get("arabicText")),
+      englishTranslation: cleanValue(formData.get("englishTranslation")),
+      urduTranslation: cleanValue(formData.get("urduTranslation")),
+      sourceReference: cleanValue(formData.get("sourceReference")),
+      authenticityGrade: cleanValue(formData.get("authenticityGrade")),
+      publishedDate: cleanValue(formData.get("publishedDate")),
+      status,
+      localeContent: {
+        title: {
+          en: title,
+          ur: cleanValue(formData.get("titleUr")) || undefined,
+          ar: cleanValue(formData.get("titleAr")) || undefined,
+        },
+        shortDescription: {
+          en: cleanValue(formData.get("shortDescription")) || undefined,
+          ur: cleanValue(formData.get("shortDescriptionUr")) || undefined,
+          ar: cleanValue(formData.get("shortDescriptionAr")) || undefined,
+        },
+      },
+      createdById: actor.id,
+    });
+
+    logSecurityEvent({
+      action: "admin.reminder_upsert",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "reminder",
+      targetId: saved.id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/daily-reminders");
+    revalidatePath(`/daily-reminders/${saved.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+
+    const reminders = await getAdminReminders();
+    return {
+      ok: true,
+      kind: id ? "info" : "success",
+      message: id ? "Reminder updated successfully." : "Reminder saved successfully.",
+      reminders,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to save reminder. Please try again.",
+    };
+  }
+}
+
+export async function toggleDailyReminderStatusAction(
+  formData: FormData
+): Promise<DailyReminderActionResult> {
+  const actor = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const status = (rawStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid reminder selected." };
+  }
+
+  try {
+    const updated = await toggleAdminReminderStatus(id, status);
+    logSecurityEvent({
+      action: "admin.reminder_status",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "reminder",
+      targetId: id,
+      detail: status,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/daily-reminders");
+    revalidatePath(`/daily-reminders/${updated.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+
+    const reminders = await getAdminReminders();
+    return {
+      ok: true,
+      kind: "info",
+      message: status === "PUBLISHED" ? "Reminder published." : "Reminder moved to draft.",
+      reminders,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update reminder status.",
+    };
+  }
+}
+
+export async function deleteDailyReminderAction(
+  formData: FormData
+): Promise<DailyReminderActionResult> {
+  const actor = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid reminder selected." };
+  }
+
+  try {
+    await deleteAdminReminder(id);
+    logSecurityEvent({
+      action: "admin.reminder_delete",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "reminder",
+      targetId: id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/daily-reminders");
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+
+    const reminders = await getAdminReminders();
+    return {
+      ok: true,
+      kind: "success",
+      message: "Reminder deleted successfully.",
+      reminders,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete reminder. Please try again.",
     };
   }
 }
