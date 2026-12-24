@@ -1,21 +1,21 @@
 .wrapper {
   position: relative;
-  width: clamp(172px, 18vw, 220px);
-  flex: 0 1 220px;
+  width: clamp(128px, 11.5vw, 154px);
+  flex: 0 1 154px;
   min-width: 0;
 }
 
 .search {
-  height: 44px;
+  height: 38px;
   width: 100%;
   border: 1px solid var(--border-dark);
-  border-radius: 16px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--text-light);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 9px 0 11px;
+  gap: 6px;
+  padding: 0 8px 0 10px;
   transition: 0.25s ease;
 }
 
@@ -63,6 +63,7 @@
 }
 
 .search kbd {
+  display: none;
   padding: 3px 7px;
   border-radius: 8px;
   background: var(--surface-soft);
@@ -165,6 +166,7 @@
   }
 
   .search kbd {
+  display: none;
     display: none;
   }
 }
