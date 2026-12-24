@@ -1,19 +1,41 @@
 "use client";
 
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Edit3, Plus, Power, Trash2, UploadCloud } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Edit3,
+  Info,
+  Loader2,
+  Plus,
+  Power,
+  Trash2,
+  UploadCloud,
+  X,
+} from "lucide-react";
+import type { DailySlideActionResult } from "@/app/(admin)/admin/actions";
 import type { DailyGuidanceSlide, DailySlideCategory } from "@/services/slider/daily-slider.service";
 import styles from "./DailySliderWorkspace.module.css";
 
 type Props = {
   slides: DailyGuidanceSlide[];
-  saveAction: (formData: FormData) => Promise<void>;
-  deleteAction: (formData: FormData) => Promise<void>;
-  toggleAction: (formData: FormData) => Promise<void>;
-  reorderAction: (formData: FormData) => Promise<void>;
+  saveAction: (formData: FormData) => Promise<DailySlideActionResult>;
+  deleteAction: (formData: FormData) => Promise<DailySlideActionResult>;
+  toggleAction: (formData: FormData) => Promise<DailySlideActionResult>;
+  reorderAction: (formData: FormData) => Promise<DailySlideActionResult>;
 };
 
 type LangTab = "en" | "ur" | "ar";
+
+type ToastState = {
+  id: number;
+  kind: "success" | "error" | "info" | "loading";
+  message: string;
+  closing?: boolean;
+};
 
 function createEmptyDraft(nextOrder: number) {
   return {
@@ -41,21 +63,76 @@ export function DailySliderWorkspace({
   toggleAction,
   reorderAction,
 }: Props) {
+  const router = useRouter();
+  const [items, setItems] = useState<DailyGuidanceSlide[]>(slides);
+  const [prevSlides, setPrevSlides] = useState<DailyGuidanceSlide[]>(slides);
   const [langTab, setLangTab] = useState<LangTab>("en");
   const [draft, setDraft] = useState(() => createEmptyDraft(slides.length + 1));
   const [previewSrc, setPreviewSrc] = useState<string>("/images/hero.webp");
   const [isDragging, setIsDragging] = useState(false);
   const [formError, setFormError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [busySlideId, setBusySlideId] = useState<string | null>(null);
+  const [pendingDeleteSlide, setPendingDeleteSlide] = useState<DailyGuidanceSlide | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const formTopRef = useRef<HTMLDivElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const toastFadeRef = useRef<number | null>(null);
+  const submitLockRef = useRef(false);
+  const actionLockRef = useRef(false);
+  const deleteLockRef = useRef(false);
 
-  const liveCount = slides.filter((s) => s.active).length;
-  const inactiveCount = slides.length - liveCount;
+  if (slides !== prevSlides) {
+    setPrevSlides(slides);
+    setItems(slides);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (toastFadeRef.current) window.clearTimeout(toastFadeRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pendingDeleteSlide || isDeleting) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setPendingDeleteSlide(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingDeleteSlide, isDeleting]);
+
+  function dismissToast() {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    if (toastFadeRef.current) window.clearTimeout(toastFadeRef.current);
+    setToast((prev) => (prev ? { ...prev, closing: true } : null));
+    toastFadeRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 200);
+  }
+
+  function showToast(kind: ToastState["kind"], message: string) {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    if (toastFadeRef.current) window.clearTimeout(toastFadeRef.current);
+    setToast({ id: Date.now(), kind, message, closing: false });
+    if (kind !== "loading") {
+      toastTimerRef.current = window.setTimeout(() => {
+        dismissToast();
+      }, 3500);
+    }
+  }
+
+  const liveCount = items.filter((s) => s.active).length;
+  const inactiveCount = items.length - liveCount;
   const isEditing = Boolean(draft.id);
 
-  function resetToNew() {
-    setDraft(createEmptyDraft(slides.length + 1));
+  function resetToNew(nextCount = items.length + 1) {
+    setDraft(createEmptyDraft(nextCount));
     setPreviewSrc("/images/hero.webp");
     setFormError("");
     if (fileInputRef.current) {
@@ -114,19 +191,132 @@ export function DailySliderWorkspace({
     handleFileSelected(file);
   }
 
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSaving || submitLockRef.current) return;
     setFormError("");
     if (!draft.titleEn.trim() && !draft.titleUr.trim() && !draft.titleAr.trim()) {
-      event.preventDefault();
       setFormError("Please enter a slide title in at least one language (English, Urdu, or Arabic).");
       return;
     }
     if (!draft.readMoreUrl.trim()) {
-      event.preventDefault();
       setFormError("Read More URL is required.");
       return;
     }
+
+    const formData = new FormData(event.currentTarget);
+    submitLockRef.current = true;
     setIsSaving(true);
+    try {
+      const result = await saveAction(formData);
+      if (result?.ok) {
+        if (result.slides) {
+          setItems(result.slides);
+          resetToNew(result.slides.length + 1);
+        } else {
+          resetToNew();
+        }
+        showToast(result.kind, result.message);
+        router.refresh();
+      } else {
+        const msg = result?.message || "Unable to save slide. Please try again.";
+        setFormError(msg);
+        showToast("error", msg);
+      }
+    } catch {
+      const msg = "Unable to save slide. Please try again.";
+      setFormError(msg);
+      showToast("error", msg);
+    } finally {
+      submitLockRef.current = false;
+      setIsSaving(false);
+    }
+  }
+
+  async function handleReorder(slideId: string, direction: "up" | "down") {
+    if (busySlideId || isDeleting || actionLockRef.current) return;
+    actionLockRef.current = true;
+    setBusySlideId(slideId);
+    const fd = new FormData();
+    fd.set("id", slideId);
+    fd.set("direction", direction);
+    try {
+      const result = await reorderAction(fd);
+      if (result?.ok) {
+        if (result.slides) setItems(result.slides);
+        showToast("info", result.message || "Slide updated successfully.");
+        router.refresh();
+      } else {
+        showToast("error", result?.message || "Unable to update slide. Please try again.");
+      }
+    } catch {
+      showToast("error", "Unable to update slide. Please try again.");
+    } finally {
+      actionLockRef.current = false;
+      setBusySlideId(null);
+    }
+  }
+
+  async function handleToggle(slide: DailyGuidanceSlide) {
+    if (busySlideId || isDeleting || actionLockRef.current) return;
+    actionLockRef.current = true;
+    setBusySlideId(slide.id);
+    const fd = new FormData();
+    fd.set("id", slide.id);
+    fd.set("active", slide.active ? "false" : "true");
+    try {
+      const result = await toggleAction(fd);
+      if (result?.ok) {
+        if (result.slides) setItems(result.slides);
+        showToast("info", result.message || "Slide updated successfully.");
+        router.refresh();
+      } else {
+        showToast("error", result?.message || "Unable to update slide. Please try again.");
+      }
+    } catch {
+      showToast("error", "Unable to update slide. Please try again.");
+    } finally {
+      actionLockRef.current = false;
+      setBusySlideId(null);
+    }
+  }
+
+  async function confirmDeleteSlide() {
+    if (!pendingDeleteSlide || isDeleting || deleteLockRef.current) return;
+    const target = pendingDeleteSlide;
+    deleteLockRef.current = true;
+    setIsDeleting(true);
+    setBusySlideId(target.id);
+    showToast("loading", "Deleting slide...");
+
+    const fd = new FormData();
+    fd.set("id", target.id);
+    try {
+      const result = await deleteAction(fd);
+      if (result?.ok) {
+        if (result.slides) {
+          setItems(result.slides);
+        } else {
+          setItems((prev) => prev.filter((item) => item.id !== target.id));
+        }
+        if (draft.id === target.id) {
+          resetToNew((result.slides?.length ?? Math.max(0, items.length - 1)) + 1);
+        }
+        setPendingDeleteSlide(null);
+        showToast("success", "Slide deleted successfully.");
+        router.refresh();
+      } else {
+        setPendingDeleteSlide(null);
+        showToast("error", result?.message || "Unable to delete slide. Please try again.");
+      }
+    } catch {
+      setPendingDeleteSlide(null);
+      showToast("error", "Unable to delete slide. Please try again.");
+    } finally {
+      deleteLockRef.current = false;
+      setIsDeleting(false);
+      setBusySlideId(null);
+    }
   }
 
   return (
@@ -142,7 +332,7 @@ export function DailySliderWorkspace({
             {inactiveCount} Inactive / Draft
           </span>
         </div>
-        <button type="button" onClick={resetToNew} className={styles.primaryBtn}>
+        <button type="button" onClick={() => resetToNew()} className={styles.primaryBtn}>
           <Plus size={15} aria-hidden="true" />
           Add Slide
         </button>
@@ -156,13 +346,13 @@ export function DailySliderWorkspace({
               <p>Multilingual guidance cards displayed on the public homepage slider.</p>
             </div>
             {isEditing ? (
-              <button type="button" onClick={resetToNew} className={styles.secondaryBtn}>
+              <button type="button" onClick={() => resetToNew()} className={styles.secondaryBtn}>
                 Cancel Edit
               </button>
             ) : null}
           </div>
 
-          <form action={saveAction} onSubmit={handleFormSubmit} className={styles.form} noValidate>
+          <form onSubmit={handleFormSubmit} className={styles.form} noValidate>
             {draft.id ? <input type="hidden" name="id" value={draft.id} /> : null}
 
             {formError ? (
@@ -403,7 +593,7 @@ export function DailySliderWorkspace({
                 {isSaving ? "Saving..." : isEditing ? "Update Slide" : "Save Slide"}
               </button>
               {isEditing ? (
-                <button type="button" onClick={resetToNew} className={styles.secondaryBtn}>
+                <button type="button" onClick={() => resetToNew()} className={styles.secondaryBtn}>
                   Cancel
                 </button>
               ) : null}
@@ -414,12 +604,12 @@ export function DailySliderWorkspace({
         <article className={styles.card}>
           <div className={styles.cardHeader}>
             <div>
-              <h2>Manage Slides ({slides.length})</h2>
+              <h2>Manage Slides ({items.length})</h2>
               <p>Reorder, edit, activate, or remove homepage guidance slides.</p>
             </div>
           </div>
 
-          {slides.length ? (
+          {items.length ? (
             <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>
@@ -432,110 +622,94 @@ export function DailySliderWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {slides.map((slide, idx) => (
-                    <tr key={slide.id}>
-                      <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={slide.imageUrl || "/images/hero.webp"}
-                            alt={slide.title.en || slide.title.ur || "Slide thumbnail"}
-                            className={styles.thumb}
-                          />
-                          <div>
-                            <span className={styles.slideTitle}>
-                              {slide.title.en || slide.title.ur || slide.title.ar}
-                            </span>
-                            <span className={styles.slideSub}>
-                              {slide.description.en || slide.description.ur || slide.description.ar}
-                            </span>
+                  {items.map((slide, idx) => {
+                    const isRowBusy = busySlideId === slide.id || isDeleting;
+                    return (
+                      <tr key={slide.id}>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={slide.imageUrl || "/images/hero.webp"}
+                              alt={slide.title.en || slide.title.ur || "Slide thumbnail"}
+                              className={styles.thumb}
+                            />
+                            <div>
+                              <span className={styles.slideTitle}>
+                                {slide.title.en || slide.title.ur || slide.title.ar}
+                              </span>
+                              <span className={styles.slideSub}>
+                                {slide.description.en || slide.description.ur || slide.description.ar}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td>
-                        <span className={styles.pillCategory}>{slide.category}</span>
-                      </td>
-                      <td>#{idx + 1}</td>
-                      <td>
-                        <span className={slide.active ? styles.pillActive : styles.pillMuted}>
-                          {slide.active ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                      <td>
-                        <div className={styles.rowActions}>
-                          <button
-                            type="button"
-                            className={styles.iconBtn}
-                            onClick={() => startEdit(slide)}
-                            title="Edit slide"
-                          >
-                            <Edit3 size={13} aria-hidden="true" />
-                            Edit
-                          </button>
-                          <form action={reorderAction}>
-                            <input type="hidden" name="id" value={slide.id} />
-                            <input type="hidden" name="direction" value="up" />
+                        </td>
+                        <td>
+                          <span className={styles.pillCategory}>{slide.category}</span>
+                        </td>
+                        <td>#{idx + 1}</td>
+                        <td>
+                          <span className={slide.active ? styles.pillActive : styles.pillMuted}>
+                            {slide.active ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+                        <td>
+                          <div className={styles.rowActions}>
                             <button
-                              type="submit"
+                              type="button"
                               className={styles.iconBtn}
-                              disabled={idx === 0}
+                              onClick={() => startEdit(slide)}
+                              disabled={isRowBusy}
+                              title="Edit slide"
+                            >
+                              <Edit3 size={13} aria-hidden="true" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.iconBtn}
+                              disabled={idx === 0 || isRowBusy}
+                              onClick={() => handleReorder(slide.id, "up")}
                               title="Move up"
                               aria-label="Move slide up"
                             >
                               <ArrowUp size={13} aria-hidden="true" />
                             </button>
-                          </form>
-                          <form action={reorderAction}>
-                            <input type="hidden" name="id" value={slide.id} />
-                            <input type="hidden" name="direction" value="down" />
                             <button
-                              type="submit"
+                              type="button"
                               className={styles.iconBtn}
-                              disabled={idx === slides.length - 1}
+                              disabled={idx === items.length - 1 || isRowBusy}
+                              onClick={() => handleReorder(slide.id, "down")}
                               title="Move down"
                               aria-label="Move slide down"
                             >
                               <ArrowDown size={13} aria-hidden="true" />
                             </button>
-                          </form>
-                          <form action={toggleAction}>
-                            <input type="hidden" name="id" value={slide.id} />
-                            <input
-                              type="hidden"
-                              name="active"
-                              value={slide.active ? "false" : "true"}
-                            />
                             <button
-                              type="submit"
+                              type="button"
                               className={styles.iconBtn}
+                              disabled={isRowBusy}
+                              onClick={() => handleToggle(slide)}
                               title={slide.active ? "Deactivate" : "Activate"}
                             >
                               <Power size={13} aria-hidden="true" />
                               {slide.active ? "Disable" : "Enable"}
                             </button>
-                          </form>
-                          <form
-                            action={deleteAction}
-                            onSubmit={(e) => {
-                              if (!window.confirm("Delete this slide?")) {
-                                e.preventDefault();
-                              }
-                            }}
-                          >
-                            <input type="hidden" name="id" value={slide.id} />
                             <button
-                              type="submit"
+                              type="button"
                               className={styles.dangerBtn}
+                              disabled={isRowBusy}
+                              onClick={() => setPendingDeleteSlide(slide)}
                               title="Delete slide"
                               aria-label="Delete slide"
                             >
                               <Trash2 size={13} aria-hidden="true" />
                             </button>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -544,6 +718,106 @@ export function DailySliderWorkspace({
           )}
         </article>
       </div>
+
+      {pendingDeleteSlide ? (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => {
+            if (!isDeleting) setPendingDeleteSlide(null);
+          }}
+        >
+          <div
+            className={styles.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-slide-modal-title"
+            aria-describedby="delete-slide-modal-desc"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <h3 id="delete-slide-modal-title" className={styles.modalTitle}>
+                Delete this slide?
+              </h3>
+              <p id="delete-slide-modal-desc" className={styles.modalDesc}>
+                This action will permanently remove this slide from the Daily Slider.
+              </p>
+            </div>
+            <div className={styles.modalPreview}>
+              <strong>
+                {pendingDeleteSlide.title.en ||
+                  pendingDeleteSlide.title.ur ||
+                  pendingDeleteSlide.title.ar}
+              </strong>
+              <span>Category: {pendingDeleteSlide.category}</span>
+            </div>
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                disabled={isDeleting}
+                onClick={() => setPendingDeleteSlide(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.modalDangerBtn}
+                disabled={isDeleting}
+                onClick={confirmDeleteSlide}
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 size={14} className={styles.spin} aria-hidden="true" />
+                    Deleting...
+                  </>
+                ) : (
+                  "Delete Slide"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div
+          key={toast.id}
+          className={`${styles.toast} ${
+            toast.kind === "success"
+              ? styles.toastSuccess
+              : toast.kind === "error"
+                ? styles.toastError
+                : toast.kind === "info"
+                  ? styles.toastInfo
+                  : styles.toastLoading
+          } ${toast.closing ? styles.toastClosing : ""}`}
+          role={toast.kind === "error" ? "alert" : "status"}
+          aria-live={toast.kind === "error" ? "assertive" : "polite"}
+        >
+          <span className={styles.toastIcon} aria-hidden="true">
+            {toast.kind === "success" ? (
+              <CheckCircle2 size={16} />
+            ) : toast.kind === "error" ? (
+              <AlertCircle size={16} />
+            ) : toast.kind === "info" ? (
+              <Info size={16} />
+            ) : (
+              <Loader2 size={16} className={styles.spin} />
+            )}
+          </span>
+          <span className={styles.toastMessage}>{toast.message}</span>
+          {toast.kind !== "loading" ? (
+            <button
+              type="button"
+              className={styles.toastClose}
+              onClick={dismissToast}
+              aria-label="Dismiss notification"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

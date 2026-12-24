@@ -469,4 +469,234 @@
   .card {
     padding: 16px;
   }
+
+  .toast {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    min-width: 0;
+  }
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.54);
+  backdrop-filter: blur(4px);
+  animation: fadeIn 150ms ease;
+}
+
+.modalCard {
+  width: min(420px, 100%);
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.22);
+  display: grid;
+  gap: 14px;
+  animation: modalIn 180ms ease;
+}
+
+.modalHeader {
+  display: grid;
+  gap: 6px;
+}
+
+.modalTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.modalDesc {
+  margin: 0;
+  color: var(--text-light);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.modalPreview {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: grid;
+  gap: 2px;
+}
+
+.modalPreview strong {
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.modalPreview span {
+  color: var(--text-light);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.modalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modalDangerBtn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.modalDangerBtn:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.modalDangerBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 70;
+  min-width: 280px;
+  max-width: 420px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  animation: toastSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.toastClosing {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.toastSuccess {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: color-mix(in srgb, var(--surface) 92%, #10b981 8%);
+}
+
+.toastSuccess .toastIcon {
+  color: #059669;
+}
+
+.toastError {
+  border-color: rgba(239, 68, 68, 0.38);
+  background: color-mix(in srgb, var(--surface) 92%, #ef4444 8%);
+}
+
+.toastError .toastIcon {
+  color: #dc2626;
+}
+
+.toastInfo {
+  border-color: rgba(59, 130, 246, 0.35);
+  background: color-mix(in srgb, var(--surface) 92%, #3b82f6 8%);
+}
+
+.toastInfo .toastIcon {
+  color: #2563eb;
+}
+
+.toastLoading .toastIcon {
+  color: var(--primary);
+}
+
+.toastIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.toastMessage {
+  flex: 1;
+  line-height: 1.4;
+}
+
+.toastClose {
+  background: transparent;
+  border: none;
+  color: var(--text-light);
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toastClose:hover {
+  color: var(--text);
+  background: var(--surface-soft);
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

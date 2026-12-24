@@ -1338,9 +1338,15 @@ export async function createMediaRecordAction(formData: FormData) {
   redirect(buildAdminRedirect("success=media-created", view));
 }
 
-export async function saveDailySlideAction(formData: FormData) {
+export type DailySlideActionResult = {
+  ok: boolean;
+  kind: "success" | "error" | "info";
+  message: string;
+  slides?: import("@/services/slider/daily-slider.service").DailyGuidanceSlide[];
+};
+
+export async function saveDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   const user = await requireFullAdminAccess();
-  const view = "slider";
   const id = cleanValue(formData.get("id")) || undefined;
   const rawCategory = cleanValue(formData.get("category"));
   const category = (["hadith", "fiqh", "arabic", "reminder"].includes(rawCategory)
@@ -1360,19 +1366,35 @@ export async function saveDailySlideAction(formData: FormData) {
   const endsAt = cleanValue(formData.get("endsAt")) || undefined;
 
   if (!requireAtLeastOne(titleEn, titleUr, titleAr) || !isSafeUrl(rawReadMoreUrl)) {
-    redirect(buildAdminRedirect("error=slider-save-failed", view));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please enter a valid title and safe Read More URL.",
+    };
   }
 
-  const uploadedImage = await resolveAdminUpload(
-    formData.get("slideImageFile"),
-    "slider",
-    "slider-save-failed",
-    view
-  );
+  let uploadedImageUrl: string | undefined;
+  const slideImageFile = formData.get("slideImageFile");
+  if (slideImageFile instanceof File && slideImageFile.size > 0) {
+    try {
+      const uploaded = await saveUploadedFile(slideImageFile, "slider");
+      uploadedImageUrl = uploaded?.url;
+    } catch {
+      return {
+        ok: false,
+        kind: "error",
+        message: "Unable to upload slide image. Please try again.",
+      };
+    }
+  }
 
-  const imageUrl = uploadedImage?.url || rawImageUrl || "/images/hero.webp";
+  const imageUrl = uploadedImageUrl || rawImageUrl || "/images/hero.webp";
   if (!isSafeUrl(imageUrl)) {
-    redirect(buildAdminRedirect("error=slider-save-failed", view));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please provide a valid image URL.",
+    };
   }
 
   try {
@@ -1395,26 +1417,40 @@ export async function saveDailySlideAction(formData: FormData) {
       actorId: user.id,
       actorRole: user.role,
       targetType: "slider",
-      targetId: saved.id,
+      targetId: saved.slide.id,
     });
-  } catch {
-    redirect(buildAdminRedirect("error=slider-save-failed", view));
-  }
 
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-saved", view));
+    revalidatePath("/");
+    revalidatePath("/admin");
+
+    return {
+      ok: true,
+      kind: id ? "info" : "success",
+      message: id ? "Slide updated successfully." : "Slide saved successfully.",
+      slides: saved.slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to save slide. Please try again.",
+    };
+  }
 }
 
-export async function deleteDailySlideAction(formData: FormData) {
+export async function deleteDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   const user = await requireFullAdminAccess();
   const id = cleanValue(formData.get("id"));
   if (!id) {
-    redirect(buildAdminRedirect("error=slider-delete-failed", "slider"));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete slide. Please try again.",
+    };
   }
 
   try {
-    await deleteDailyGuidanceSlide(id);
+    const result = await deleteDailyGuidanceSlide(id);
     logSecurityEvent({
       action: "admin.slider_delete",
       outcome: "SUCCESS",
@@ -1423,43 +1459,87 @@ export async function deleteDailySlideAction(formData: FormData) {
       targetType: "slider",
       targetId: id,
     });
-  } catch {
-    redirect(buildAdminRedirect("error=slider-delete-failed", "slider"));
-  }
 
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-deleted", "slider"));
+    revalidatePath("/");
+    revalidatePath("/admin");
+
+    return {
+      ok: true,
+      kind: "success",
+      message: "Slide deleted successfully.",
+      slides: result.slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete slide. Please try again.",
+    };
+  }
 }
 
-export async function toggleDailySlideAction(formData: FormData) {
+export async function toggleDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   await requireFullAdminAccess();
   const id = cleanValue(formData.get("id"));
   const active = cleanValue(formData.get("active")) === "true";
 
   if (!id) {
-    redirect(buildAdminRedirect("error=slider-save-failed", "slider"));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
   }
 
-  await toggleDailyGuidanceSlide(id, active);
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-saved", "slider"));
+  try {
+    const slides = await toggleDailyGuidanceSlide(id, active);
+    revalidatePath("/");
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "info",
+      message: "Slide updated successfully.",
+      slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
+  }
 }
 
-export async function reorderDailySlideAction(formData: FormData) {
+export async function reorderDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   await requireFullAdminAccess();
   const id = cleanValue(formData.get("id"));
   const direction = cleanValue(formData.get("direction")) === "up" ? "up" : "down";
 
   if (!id) {
-    redirect(buildAdminRedirect("error=slider-save-failed", "slider"));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
   }
 
-  await reorderDailyGuidanceSlide(id, direction);
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-saved", "slider"));
+  try {
+    const slides = await reorderDailyGuidanceSlide(id, direction);
+    revalidatePath("/");
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "info",
+      message: "Slide updated successfully.",
+      slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
+  }
 }
 
 export async function updateTeacherApprovalAction(formData: FormData) {
