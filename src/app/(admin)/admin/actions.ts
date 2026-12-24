@@ -1633,3 +1633,72 @@ export async function updateTeacherApprovalAction(formData: FormData) {
   revalidatePath("/teacher");
   redirect(buildAdminRedirect("success=teacher-approval-updated", view));
 }
+
+export async function deleteUserAccountAction(formData: FormData): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  const actor = await requireFullAdminAccess();
+  const userId = cleanValue(formData.get("userId"));
+
+  if (!userId) {
+    return { ok: false, message: "Invalid account selected." };
+  }
+
+  if (userId === actor.id) {
+    return { ok: false, message: "You cannot remove your own account." };
+  }
+
+  try {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+
+    if (!targetUser) {
+      return { ok: false, message: "Account not found." };
+    }
+
+    if (!["STUDENT", "PARENT", "TEACHER"].includes(targetUser.role)) {
+      return {
+        ok: false,
+        message: "Only student, parent, and teacher accounts can be removed here.",
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.blog.updateMany({
+        where: { authorId: targetUser.id },
+        data: { authorId: null },
+      });
+
+      await tx.user.delete({
+        where: { id: targetUser.id },
+      });
+    });
+
+    logSecurityEvent({
+      action: "admin.user_delete",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "user",
+      targetId: targetUser.id,
+      detail: targetUser.role,
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/teachers");
+    revalidatePath("/courses");
+
+    return {
+      ok: true,
+      message: "Account dropped out and removed successfully.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Unable to remove account. Please try again.",
+    };
+  }
+}

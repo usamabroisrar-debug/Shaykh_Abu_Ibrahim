@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { getSession, signIn } from "next-auth/react";
 import { Button } from "@/components/shared";
@@ -100,7 +99,6 @@ function resolveAuthorizedDestination(
 
 export function LoginForm({ nextPath, locale }: LoginFormProps) {
   const copy = copyByLocale[locale];
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -109,6 +107,7 @@ export function LoginForm({ nextPath, locale }: LoginFormProps) {
   const [passwordError, setPasswordError] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -128,6 +127,7 @@ export function LoginForm({ nextPath, locale }: LoginFormProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isLoading || submitLockRef.current) return;
     setError("");
     setEmailError("");
     setPasswordError("");
@@ -143,7 +143,9 @@ export function LoginForm({ nextPath, locale }: LoginFormProps) {
       return;
     }
 
+    submitLockRef.current = true;
     setIsLoading(true);
+    let navigating = false;
 
     try {
       const result = await signIn("credentials", {
@@ -167,19 +169,27 @@ export function LoginForm({ nextPath, locale }: LoginFormProps) {
         // Ignore storage access errors.
       }
 
-      const session = await getSession();
+      let session = await getSession();
+      if (!session?.user?.role) {
+        await new Promise((resolve) => window.setTimeout(resolve, 150));
+        session = await getSession();
+      }
+
       const destination = resolveAuthorizedDestination(
         nextPath,
         session?.user?.role,
         session?.user?.dashboardPath
       );
 
-      router.push(destination);
-      router.refresh();
+      navigating = true;
+      window.location.assign(destination);
     } catch {
       setError(copy.networkError);
     } finally {
-      setIsLoading(false);
+      if (!navigating) {
+        submitLockRef.current = false;
+        setIsLoading(false);
+      }
     }
   }
 

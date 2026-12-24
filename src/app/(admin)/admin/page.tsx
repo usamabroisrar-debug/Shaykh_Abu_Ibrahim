@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { StructuredEditor } from "@/components/admin/StructuredEditor";
 import { DailySliderWorkspace } from "@/components/admin/DailySliderWorkspace";
+import { UserDeleteButton } from "@/components/admin/UserDeleteButton";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import {
   resolveLocalizedInlineText,
@@ -54,6 +55,7 @@ import {
   deleteBlogAction,
   deleteCourseAction,
   deleteDailySlideAction,
+  deleteUserAccountAction,
   issueCertificateAction,
   reorderDailySlideAction,
   saveDailySlideAction,
@@ -1099,7 +1101,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                     <th>Phone</th>
                     <th>{kind === "teachers" ? "Courses" : "Enrollments"}</th>
                     <th>Joined</th>
-                    {kind === "teachers" ? <th>Actions</th> : null}
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1129,32 +1131,37 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                             : user._count?.enrollments ?? 0}
                         </td>
                         <td>{formatDate(user.createdAt, locale, copy.meta.recent)}</td>
-                        {kind === "teachers" ? (
-                          <td>
-                            <div className={styles.inlineAction}>
-                              {approval !== "APPROVED" ? (
-                                <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
-                                  <input type="hidden" name="view" value="teachers" />
-                                  <input type="hidden" name="userId" value={user.id} />
-                                  <input type="hidden" name="approvalStatus" value="APPROVED" />
-                                  <button type="submit" className={styles.miniButton}>
-                                    Approve
-                                  </button>
-                                </form>
-                              ) : null}
-                              {approval !== "REJECTED" ? (
-                                <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
-                                  <input type="hidden" name="view" value="teachers" />
-                                  <input type="hidden" name="userId" value={user.id} />
-                                  <input type="hidden" name="approvalStatus" value="REJECTED" />
-                                  <button type="submit" className={styles.dangerButton}>
-                                    Reject
-                                  </button>
-                                </form>
-                              ) : null}
-                            </div>
-                          </td>
-                        ) : null}
+                        <td>
+                          <div className={styles.inlineAction}>
+                            {kind === "teachers" && approval !== "APPROVED" ? (
+                              <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
+                                <input type="hidden" name="view" value="teachers" />
+                                <input type="hidden" name="userId" value={user.id} />
+                                <input type="hidden" name="approvalStatus" value="APPROVED" />
+                                <button type="submit" className={styles.miniButton}>
+                                  Approve
+                                </button>
+                              </form>
+                            ) : null}
+                            {kind === "teachers" && approval !== "REJECTED" ? (
+                              <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
+                                <input type="hidden" name="view" value="teachers" />
+                                <input type="hidden" name="userId" value={user.id} />
+                                <input type="hidden" name="approvalStatus" value="REJECTED" />
+                                <button type="submit" className={styles.dangerButton}>
+                                  Reject
+                                </button>
+                              </form>
+                            ) : null}
+                            <UserDeleteButton
+                              userId={user.id}
+                              userName={user.name || "Unnamed account"}
+                              userEmail={user.email}
+                              userRole={user.role}
+                              deleteAction={deleteUserAccountAction}
+                            />
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
