@@ -16,6 +16,7 @@ export function SearchBox({ locale }: SearchBoxProps) {
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
   const content = getLocaleContent(locale);
 
   useEffect(() => {
@@ -40,13 +41,33 @@ export function SearchBox({ locale }: SearchBoxProps) {
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleShortcut);
+      if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
     };
   }, []);
+
+  function handleMouseEnter() {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setIsOpen(true);
+  }
+
+  function handleMouseLeave() {
+    if (document.activeElement === inputRef.current && query.trim()) return;
+    hoverTimerRef.current = window.setTimeout(() => {
+      if (document.activeElement !== inputRef.current) {
+        setIsOpen(false);
+      }
+    }, 180);
+  }
 
   return (
     <div
       className={`${styles.wrapper} ${isOpen ? styles.open : ""}`}
       ref={wrapperRef}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
       <button
         type="button"
