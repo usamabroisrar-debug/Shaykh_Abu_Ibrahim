@@ -21,6 +21,7 @@ import {
 import { StructuredEditor } from "@/components/admin/StructuredEditor";
 import { DailySliderWorkspace } from "@/components/admin/DailySliderWorkspace";
 import { DailyRemindersWorkspace } from "@/components/admin/DailyRemindersWorkspace";
+import { BooksWorkspace } from "@/components/admin/BooksWorkspace";
 import { UserDeleteButton } from "@/components/admin/UserDeleteButton";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import {
@@ -44,7 +45,7 @@ import {
 import { getAllDailyGuidanceSlides } from "@/services/slider/daily-slider.service";
 import { getAdminReminders } from "@/services/reminder/daily-reminder.service";
 import {
-  createBookAction,
+  type AdminBookRecord,
   createBlogAction,
   createAssignmentAction,
   createCourseAction,
@@ -53,24 +54,25 @@ import {
   createLessonAction,
   createMediaRecordAction,
   createPaymentAction,
-  deleteBookAction,
   deleteBlogAction,
+  deleteBookWorkspaceAction,
   deleteCourseAction,
   deleteDailyReminderAction,
   deleteDailySlideAction,
   deleteUserAccountAction,
   issueCertificateAction,
   reorderDailySlideAction,
+  saveBookAction,
   saveDailyReminderAction,
   saveDailySlideAction,
   saveHomepageHeroSettingsAction,
   saveSiteSettingsAction,
   toggleBlogStatusAction,
+  toggleBookStatusAction,
   toggleCourseStatusAction,
   toggleDailyReminderStatusAction,
   toggleDailySlideAction,
   updateAdmissionStatusAction,
-  updateBookAction,
   updateBlogAction,
   updateCourseAction,
   updateLiveClassAction,
@@ -709,16 +711,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(searchTerm));
     const matchesStatus = statusFilter === "ALL" ? true : course.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-
-  const filteredBooks = books.filter((book) => {
-    const matchesSearch = !searchTerm
-      ? true
-      : [book.title, book.slug, book.category, book.format]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(searchTerm));
-    const matchesStatus = statusFilter === "ALL" ? true : book.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -3032,258 +3024,36 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
   }
 
   function renderBookWorkspace() {
+    const serializedBooks: AdminBookRecord[] = books.map((book) => ({
+      id: book.id,
+      title: book.title,
+      slug: book.slug,
+      author: book.author ?? null,
+      language: book.language ?? null,
+      category: book.category,
+      format: book.format,
+      pages: book.pages,
+      summary: book.summary,
+      featuredNote: book.featuredNote ?? null,
+      fileUrl: book.fileUrl ?? null,
+      coverUrl: book.coverUrl ?? null,
+      localeContent:
+        book.localeContent && typeof book.localeContent === "object" && !Array.isArray(book.localeContent)
+          ? (book.localeContent as AdminBookRecord["localeContent"])
+          : null,
+      status: book.status,
+      updatedAt: book.updatedAt.toISOString(),
+    }));
+
     return (
       <div className={styles.workspaceStack}>
         {renderWorkspaceHeader(copy.modules.books.title, copy.modules.books.description)}
-        {renderFilterBar()}
-        <div className={styles.workspaceColumns}>
-          <article className={styles.editorCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.views.books}</span>
-                <h3>{copy.modules.books.createTitle}</h3>
-              </div>
-            </div>
-            <form
-              action={createBookAction}
-              className={styles.adminForm}
-              autoComplete="off"
-            >
-              <input type="hidden" name="view" value="books" />
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.title}</span>
-                  <input name="title" placeholder="Book title" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.titleUrdu}</span>
-                  <input name="titleUrdu" dir="rtl" placeholder="Urdu book title" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Author</span>
-                  <input name="author" placeholder="Author or compiler name" />
-                </label>
-                <label className={styles.field}>
-                  <span>Language</span>
-                  <input name="language" placeholder="English / Urdu / Arabic" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.slug}</span>
-                  <input name="slug" placeholder="auto-generate-ho-jayega" />
-                </label>
-                <div className={styles.infoPanel}>
-                  <strong>{copy.modules.books.title}</strong>
-                  <p>{copy.modules.books.description}</p>
-                </div>
-              </div>
-              <div className={styles.formTriple}>
-                <label className={styles.field}>
-                  <span>{copy.common.category}</span>
-                  <select name="category" defaultValue="Quran">
-                    <option value="Quran">Quran</option>
-                    <option value="Fiqh">Fiqh</option>
-                    <option value="Aqidah">Aqidah</option>
-                    <option value="Character">Character</option>
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.status}</span>
-                  <select name="status" defaultValue="PUBLISHED">
-                    {statusOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.pages}</span>
-                  <input name="pages" type="number" min="1" defaultValue="32" />
-                </label>
-              </div>
-              <label className={styles.field}>
-                <span>{copy.common.format}</span>
-                <input name="format" defaultValue="PDF Guide" required />
-              </label>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Upload book from PC</span>
-                  <input name="bookFile" type="file" accept=".pdf,.doc,.docx,.epub" />
-                </label>
-                <label className={styles.field}>
-                  <span>Upload cover from PC</span>
-                  <input name="coverFile" type="file" accept="image/*" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Book file URL</span>
-                  <input
-                    name="fileUrl"
-                    type="url"
-                    placeholder="https://.../book.pdf"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span>Cover image URL</span>
-                  <input
-                    name="coverUrl"
-                    type="url"
-                    placeholder="https://.../cover.webp"
-                    autoComplete="off"
-                  />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.summary}</span>
-                  <textarea name="summary" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.summaryUrdu}</span>
-                  <textarea name="summaryUrdu" dir="rtl" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.featuredNote}</span>
-                  <textarea name="featuredNote" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.featuredNoteUrdu}</span>
-                  <textarea name="featuredNoteUrdu" dir="rtl" />
-                </label>
-              </div>
-              <button type="submit" className={styles.primaryAction}>
-                {copy.modules.books.create}
-              </button>
-            </form>
-          </article>
-
-          <article className={styles.listCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.common.totalItems}</span>
-                <h3>{copy.modules.books.listTitle}</h3>
-              </div>
-              <span className={styles.counterBadge}>{filteredBooks.length}</span>
-            </div>
-            <div className={styles.recordList}>
-              {filteredBooks.length ? (
-                filteredBooks.map((book) => (
-                  <div key={book.id} className={styles.recordItem}>
-                    <div className={styles.recordTop}>
-                      <strong>{resolveLocalizedInlineText(book.title, locale)}</strong>
-                      <span className={styles.statusPill}>{book.status}</span>
-                    </div>
-                    <p className={styles.recordMeta}>
-                      {book.category} | {book.format} | {book.pages}
-                    </p>
-                    <details className={styles.editDetails}>
-                      <summary className={styles.editSummary}>{copy.common.edit}</summary>
-                      <form
-                        action={updateBookAction}
-                        className={styles.editForm}
-                      >
-                        <input type="hidden" name="id" value={book.id} />
-                        <input type="hidden" name="view" value="books" />
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>{copy.common.title}</span>
-                            <input name="title" defaultValue={book.title} required />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.slug}</span>
-                            <input name="slug" defaultValue={book.slug} />
-                          </label>
-                        </div>
-                        <div className={styles.formTriple}>
-                          <label className={styles.field}>
-                            <span>{copy.common.category}</span>
-                            <input name="category" defaultValue={book.category} />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.format}</span>
-                            <input name="format" defaultValue={book.format} />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.pages}</span>
-                            <input name="pages" type="number" defaultValue={book.pages} />
-                          </label>
-                        </div>
-                        <label className={styles.field}>
-                          <span>{copy.common.status}</span>
-                          <select name="status" defaultValue={book.status}>
-                            {statusOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>Upload book from PC</span>
-                            <input name="bookFile" type="file" accept=".pdf,.doc,.docx,.epub" />
-                          </label>
-                          <label className={styles.field}>
-                            <span>Upload cover from PC</span>
-                            <input name="coverFile" type="file" accept="image/*" />
-                          </label>
-                        </div>
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>Book file URL</span>
-                            <input
-                              name="fileUrl"
-                              type="url"
-                              defaultValue={book.fileUrl || ""}
-                              placeholder="https://.../book.pdf"
-                            />
-                          </label>
-                          <label className={styles.field}>
-                            <span>Cover image URL</span>
-                            <input
-                              name="coverUrl"
-                              type="url"
-                              defaultValue={book.coverUrl || ""}
-                              placeholder="https://.../cover.webp"
-                            />
-                          </label>
-                        </div>
-                        <label className={styles.field}>
-                          <span>{copy.common.summary}</span>
-                          <textarea name="summary" defaultValue={book.summary} required />
-                        </label>
-                        <label className={styles.field}>
-                          <span>{copy.common.featuredNote}</span>
-                          <textarea name="featuredNote" defaultValue={book.featuredNote || ""} />
-                        </label>
-                        <button type="submit" className={styles.secondaryAction}>
-                          {copy.common.save}
-                        </button>
-                      </form>
-                    </details>
-                    <form action={deleteBookAction} className={styles.inlineAction}>
-                      <input type="hidden" name="id" value={book.id} />
-                      <input type="hidden" name="view" value="books" />
-                      <button type="submit" className={styles.dangerButton}>
-                        {copy.common.delete}
-                      </button>
-                    </form>
-                  </div>
-                ))
-              ) : (
-                <div className={styles.emptyState}>{copy.modules.books.empty}</div>
-              )}
-            </div>
-          </article>
-        </div>
+        <BooksWorkspace
+          books={serializedBooks}
+          saveAction={saveBookAction}
+          toggleAction={toggleBookStatusAction}
+          deleteAction={deleteBookWorkspaceAction}
+        />
       </div>
     );
   }

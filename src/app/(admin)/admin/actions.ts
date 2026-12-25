@@ -38,6 +38,7 @@ import {
 import {
   createAdminBook,
   deleteAdminBook,
+  getAdminBooks,
   updateAdminBook,
 } from "@/services/book/book.service";
 import {
@@ -1888,6 +1889,278 @@ export async function deleteDailyReminderAction(
       ok: false,
       kind: "error",
       message: "Unable to delete reminder. Please try again.",
+    };
+  }
+}
+
+export type AdminBookRecord = {
+  id: string;
+  title: string;
+  slug: string;
+  author: string | null;
+  language: string | null;
+  category: string;
+  format: string;
+  pages: number;
+  summary: string;
+  featuredNote: string | null;
+  fileUrl: string | null;
+  coverUrl: string | null;
+  localeContent: {
+    title?: Partial<Record<"en" | "ur" | "ar", string>>;
+    summary?: Partial<Record<"en" | "ur" | "ar", string>>;
+    featuredNote?: Partial<Record<"en" | "ur" | "ar", string>>;
+  } | null;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  updatedAt: string;
+};
+
+export type BookActionResult = {
+  ok: boolean;
+  kind: "success" | "error" | "info";
+  message: string;
+  books?: AdminBookRecord[];
+};
+
+function serializeAdminBooks(
+  rows: Awaited<ReturnType<typeof getAdminBooks>>
+): AdminBookRecord[] {
+  return rows.map((book) => ({
+    id: book.id,
+    title: book.title,
+    slug: book.slug,
+    author: book.author ?? null,
+    language: book.language ?? null,
+    category: book.category,
+    format: book.format,
+    pages: book.pages,
+    summary: book.summary,
+    featuredNote: book.featuredNote ?? null,
+    fileUrl: book.fileUrl ?? null,
+    coverUrl: book.coverUrl ?? null,
+    localeContent:
+      book.localeContent && typeof book.localeContent === "object" && !Array.isArray(book.localeContent)
+        ? (book.localeContent as AdminBookRecord["localeContent"])
+        : null,
+    status: book.status,
+    updatedAt: book.updatedAt.toISOString(),
+  }));
+}
+
+export async function saveBookAction(formData: FormData): Promise<BookActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const bookFile = formData.get("bookFile");
+  const coverFile = formData.get("coverFile");
+  const detectedTitle = titleFromFile(bookFile);
+  const titleParts = readLocaleInputs(formData, "title");
+  const storageTitle =
+    pickStorageText(titleParts.en, titleParts.ur, titleParts.ar) || detectedTitle;
+
+  if (!requireAtLeastOne(titleParts.en, titleParts.ur, titleParts.ar, storageTitle)) {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please provide a book title (English, Urdu, or Arabic).",
+    };
+  }
+
+  const summaryParts = readLocaleInputs(formData, "summary");
+  const featuredNoteParts = readLocaleInputs(formData, "featuredNote");
+  const fallbackSummary = storageTitle ? `Study resource for ${storageTitle}.` : "";
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const status = (rawStatus === "PUBLISHED" || rawStatus === "ARCHIVED" ? rawStatus : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  try {
+    const uploadedFile = await saveUploadedFile(bookFile, "books/files");
+    const uploadedCover = await saveUploadedFile(coverFile, "books/covers");
+    const fileUrl = uploadedFile?.url || cleanValue(formData.get("fileUrl"));
+    const coverUrl = uploadedCover?.url || cleanValue(formData.get("coverUrl"));
+
+    if ((fileUrl && !isSafeUrl(fileUrl)) || (coverUrl && !isSafeUrl(coverUrl))) {
+      return {
+        ok: false,
+        kind: "error",
+        message: "Please enter valid http(s) or local upload URLs for book and cover files.",
+      };
+    }
+
+    const summaryText =
+      pickStorageText(summaryParts.en, summaryParts.ur, summaryParts.ar) || fallbackSummary;
+    const featuredNoteText = pickStorageText(
+      featuredNoteParts.en,
+      featuredNoteParts.ur,
+      featuredNoteParts.ar
+    );
+
+    const payload = {
+      title: storageTitle,
+      slug: cleanValue(formData.get("slug")),
+      author: cleanValue(formData.get("author")),
+      language: cleanValue(formData.get("language")),
+      category: cleanValue(formData.get("category")) || "Quran",
+      format: cleanValue(formData.get("format")) || "PDF Guide",
+      pages: Math.max(1, Number(formData.get("pages") || 1)),
+      summary: summaryText,
+      featuredNote: featuredNoteText,
+      fileUrl,
+      coverUrl,
+      localeContent: {
+        title: buildLocaleField(titleParts.en || storageTitle, titleParts.ur, titleParts.ar),
+        summary: buildLocaleField(summaryParts.en || fallbackSummary, summaryParts.ur, summaryParts.ar),
+        featuredNote: buildLocaleField(
+          featuredNoteParts.en,
+          featuredNoteParts.ur,
+          featuredNoteParts.ar
+        ),
+      },
+      status,
+    };
+
+    const saved = id
+      ? await updateAdminBook({ id, ...payload })
+      : await createAdminBook(payload);
+
+    logSecurityEvent({
+      action: id ? "admin.book_update" : "admin.book_create",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "book",
+      targetId: saved.id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/books");
+    revalidatePath(`/books/${saved.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-search-catalog");
+
+    const books = serializeAdminBooks(await getAdminBooks());
+    return {
+      ok: true,
+      kind: id ? "info" : "success",
+      message: id ? "Book updated successfully." : "Book added successfully.",
+      books,
+    };
+  } catch (error) {
+    console.error("Book save failed", error);
+    if (isUploadStorageError(error)) {
+      return {
+        ok: false,
+        kind: "error",
+        message: "Upload storage is unavailable in this environment. Please provide a valid URL or configure Vercel Blob.",
+      };
+    }
+    return {
+      ok: false,
+      kind: "error",
+      message: error instanceof Error ? error.message : "Unable to save book. Please try again.",
+    };
+  }
+}
+
+export async function toggleBookStatusAction(formData: FormData): Promise<BookActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const nextStatus = (rawStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid book selected." };
+  }
+
+  try {
+    const existing = await prisma.libraryBook.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+    if (!existing) {
+      return { ok: false, kind: "error", message: "Book not found." };
+    }
+
+    await prisma.libraryBook.update({
+      where: { id },
+      data: { status: nextStatus },
+    });
+
+    logSecurityEvent({
+      action: "admin.book_status",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "book",
+      targetId: id,
+      detail: nextStatus,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/books");
+    revalidatePath(`/books/${existing.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-search-catalog");
+
+    const books = serializeAdminBooks(await getAdminBooks());
+    return {
+      ok: true,
+      kind: "info",
+      message: nextStatus === "PUBLISHED" ? "Book published." : "Book moved to draft.",
+      books,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update book status.",
+    };
+  }
+}
+
+export async function deleteBookWorkspaceAction(formData: FormData): Promise<BookActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid book selected." };
+  }
+
+  try {
+    await deleteAdminBook(id);
+    logSecurityEvent({
+      action: "admin.book_delete",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "book",
+      targetId: id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/books");
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-search-catalog");
+
+    const books = serializeAdminBooks(await getAdminBooks());
+    return {
+      ok: true,
+      kind: "success",
+      message: "Book deleted successfully.",
+      books,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete book. Please try again.",
     };
   }
 }

@@ -10,6 +10,7 @@ import {
   Loader2,
   Plus,
   Power,
+  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -66,6 +67,10 @@ export function DailyRemindersWorkspace({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DailyReminderRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<"ALL" | DailyReminderCategory>("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT" | "ARCHIVED">("ALL");
+  const [dateFilter, setDateFilter] = useState("");
   const [toast, setToast] = useState<{
     id: number;
     kind: "success" | "error" | "info" | "loading";
@@ -100,6 +105,29 @@ export function DailyRemindersWorkspace({
   const publishedCount = items.filter((r) => r.status === "PUBLISHED").length;
   const draftCount = items.filter((r) => r.status !== "PUBLISHED").length;
   const isEditing = Boolean(draft.id);
+  const hasFilters = Boolean(
+    searchQuery.trim() || categoryFilter !== "ALL" || statusFilter !== "ALL" || dateFilter
+  );
+  const filteredItems = items.filter((item) => {
+    if (categoryFilter !== "ALL" && item.category !== categoryFilter) return false;
+    if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
+    if (dateFilter && item.publishedDate.slice(0, 10) !== dateFilter) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [
+      item.title,
+      item.shortDescription,
+      item.arabicText,
+      item.englishTranslation,
+      item.urduTranslation,
+      item.sourceReference,
+      item.authenticityGrade,
+      item.localeContent?.title?.ur,
+      item.localeContent?.title?.ar,
+    ]
+      .filter(Boolean)
+      .some((val) => String(val).toLowerCase().includes(q));
+  });
 
   function resetDraft() {
     setDraft(createEmptyDraft());
@@ -345,9 +373,10 @@ export function DailyRemindersWorkspace({
               <span className={styles.fieldLabel}>Arabic Text</span>
               <textarea
                 name="arabicText"
+                lang="ar"
                 dir="rtl"
                 rows={3}
-                className={`${styles.textarea} ${styles.rtlInput}`}
+                className={`${styles.textarea} ${styles.arabicField}`}
                 value={draft.arabicText}
                 onChange={(e) => setDraft((p) => ({ ...p, arabicText: e.target.value }))}
                 placeholder="النص العربي..."
@@ -408,6 +437,7 @@ export function DailyRemindersWorkspace({
                 <span className={styles.fieldLabel}>Title (Urdu)</span>
                 <input
                   name="titleUr"
+                  lang="ur"
                   dir="rtl"
                   className={`${styles.input} ${styles.rtlInput}`}
                   value={draft.titleUr}
@@ -419,6 +449,7 @@ export function DailyRemindersWorkspace({
                 <span className={styles.fieldLabel}>Short Description (Urdu)</span>
                 <input
                   name="shortDescriptionUr"
+                  lang="ur"
                   dir="rtl"
                   className={`${styles.input} ${styles.rtlInput}`}
                   value={draft.shortDescriptionUr}
@@ -432,6 +463,7 @@ export function DailyRemindersWorkspace({
                 <span className={styles.fieldLabel}>Urdu Translation</span>
                 <textarea
                   name="urduTranslation"
+                  lang="ur"
                   dir="rtl"
                   rows={3}
                   className={`${styles.textarea} ${styles.rtlInput}`}
@@ -447,8 +479,9 @@ export function DailyRemindersWorkspace({
                 <span className={styles.fieldLabel}>Title (Arabic)</span>
                 <input
                   name="titleAr"
+                  lang="ar"
                   dir="rtl"
-                  className={`${styles.input} ${styles.rtlInput}`}
+                  className={`${styles.input} ${styles.arabicField}`}
                   value={draft.titleAr}
                   onChange={(e) => setDraft((p) => ({ ...p, titleAr: e.target.value }))}
                   placeholder="العنوان بالعربية..."
@@ -458,9 +491,10 @@ export function DailyRemindersWorkspace({
                 <span className={styles.fieldLabel}>Short Description (Arabic)</span>
                 <textarea
                   name="shortDescriptionAr"
+                  lang="ar"
                   dir="rtl"
                   rows={3}
-                  className={`${styles.textarea} ${styles.rtlInput}`}
+                  className={`${styles.textarea} ${styles.arabicField}`}
                   value={draft.shortDescriptionAr}
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, shortDescriptionAr: e.target.value }))
@@ -486,12 +520,84 @@ export function DailyRemindersWorkspace({
         <article className={styles.card}>
           <div className={styles.cardHeader}>
             <div>
-              <h2>Historical Archive ({items.length})</h2>
+              <h2>
+                Historical Archive ({filteredItems.length}
+                {hasFilters ? ` / ${items.length}` : ""})
+              </h2>
               <p>All published and draft reminders stored permanently in PostgreSQL.</p>
             </div>
           </div>
 
-          {items.length ? (
+          <div className={styles.filterBar} aria-label="Filter reminders">
+            <div className={styles.searchWrap}>
+              <Search size={14} className={styles.searchIcon} aria-hidden="true" />
+              <input
+                type="search"
+                className={styles.searchInput}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search title, text, or reference..."
+                aria-label="Search reminders"
+              />
+            </div>
+
+            <select
+              className={styles.select}
+              value={categoryFilter}
+              onChange={(e) =>
+                setCategoryFilter(e.target.value as "ALL" | DailyReminderCategory)
+              }
+              aria-label="Filter by category"
+            >
+              <option value="ALL">All categories</option>
+              <option value="QURAN">Quran Ayah</option>
+              <option value="HADITH">Hadith</option>
+              <option value="FIQH">Fiqh Insight</option>
+              <option value="NASEEHAH">Naseehah</option>
+              <option value="QUOTE">Islamic Quote</option>
+            </select>
+
+            <select
+              className={styles.select}
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(
+                  e.target.value as "ALL" | "PUBLISHED" | "DRAFT" | "ARCHIVED"
+                )
+              }
+              aria-label="Filter by status"
+            >
+              <option value="ALL">All statuses</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="DRAFT">Draft</option>
+              <option value="ARCHIVED">Archived</option>
+            </select>
+
+            <input
+              type="date"
+              className={styles.input}
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label="Filter by publication date"
+            />
+
+            {hasFilters ? (
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={() => {
+                  setSearchQuery("");
+                  setCategoryFilter("ALL");
+                  setStatusFilter("ALL");
+                  setDateFilter("");
+                }}
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+
+          {filteredItems.length ? (
             <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>
@@ -504,7 +610,7 @@ export function DailyRemindersWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((item) => {
+                  {filteredItems.map((item) => {
                     const busy = busyId === item.id || isDeleting;
                     return (
                       <tr key={item.id}>
@@ -566,7 +672,9 @@ export function DailyRemindersWorkspace({
             </div>
           ) : (
             <div className={styles.empty}>
-              No daily reminders created yet. Create a verified draft or published reminder.
+              {hasFilters
+                ? "No reminders match the current search or filters."
+                : "No daily reminders created yet. Create a verified draft or published reminder."}
             </div>
           )}
         </article>
