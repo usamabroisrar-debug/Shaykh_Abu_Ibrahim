@@ -141,10 +141,9 @@
 }
 
 .loginButton {
-  position: relative;
-  width: 38px;
   height: 38px;
-  padding: 0;
+  min-width: 38px;
+  padding: 0 10px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
@@ -153,47 +152,65 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0;
   font-size: 0.78rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  overflow: hidden;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    gap 0.22s ease,
+    padding 0.22s ease;
+}
+
+.loginButton svg,
+.admissionButton svg {
+  flex-shrink: 0;
 }
 
 .loginLabel {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) translateY(-4px);
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  display: inline-block;
+  max-width: 0;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease;
-  z-index: 40;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
 }
 
-.loginButton:hover,
 .loginButton:focus-visible {
   background: var(--surface);
   border-color: var(--primary);
+  gap: 7px;
+  padding: 0 12px;
 }
 
-.loginButton:hover .loginLabel,
 .loginButton:focus-visible .loginLabel {
+  max-width: 80px;
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .loginButton:hover {
+    background: var(--surface);
+    border-color: var(--primary);
+    gap: 7px;
+    padding: 0 12px;
+  }
+
+  .loginButton:hover .loginLabel {
+    max-width: 80px;
+    opacity: 1;
+  }
 }
 
 .admissionButton {
-  position: relative;
-  width: 38px;
   height: 38px;
-  padding: 0;
+  min-width: 38px;
+  padding: 0 10px;
   border-radius: 10px;
   background: #25d366;
   color: #ffffff;
@@ -201,40 +218,55 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0;
   font-size: 0.78rem;
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
+  overflow: hidden;
   box-shadow: var(--shadow-xs);
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    background-color 0.22s ease,
+    box-shadow 0.22s ease,
+    gap 0.22s ease,
+    padding 0.22s ease;
 }
 
 .admissionLabel {
-  position: absolute;
-  top: calc(100% + 8px);
-  inset-inline-end: 0;
-  transform: translateY(-4px);
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: #064e3b;
-  color: #ffffff;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+  display: inline-block;
+  max-width: 0;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease;
-  z-index: 40;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
 }
 
-.admissionButton:hover,
 .admissionButton:focus-visible {
   background: #1ebe5d;
   box-shadow: 0 6px 18px rgba(37, 211, 102, 0.28);
+  gap: 7px;
+  padding: 0 12px;
 }
 
-.admissionButton:hover .admissionLabel,
 .admissionButton:focus-visible .admissionLabel {
+  max-width: 92px;
   opacity: 1;
-  transform: translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .admissionButton:hover {
+    background: #1ebe5d;
+    box-shadow: 0 6px 18px rgba(37, 211, 102, 0.28);
+    gap: 7px;
+    padding: 0 12px;
+  }
+
+  .admissionButton:hover .admissionLabel {
+    max-width: 92px;
+    opacity: 1;
+  }
 }
 
 .menuButton {

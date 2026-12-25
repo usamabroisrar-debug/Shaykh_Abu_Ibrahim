@@ -72,9 +72,7 @@ export function SearchBox({ locale }: SearchBoxProps) {
         }}
       >
         <Search size={17} aria-hidden="true" />
-        {!isOpen ? (
-          <span className={styles.triggerLabel}>{searchTriggerLabel[locale]}</span>
-        ) : null}
+        <span className={styles.triggerLabel}>{searchTriggerLabel[locale]}</span>
       </button>
 
       {isOpen ? (
