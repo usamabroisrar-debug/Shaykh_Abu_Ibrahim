@@ -19,6 +19,14 @@ import {
   type DailySlideCategory,
 } from "@/services/slider/daily-slider.service";
 import {
+  deleteAdminReminder,
+  getAdminReminders,
+  toggleAdminReminderStatus,
+  upsertAdminReminder,
+  type DailyReminderCategory,
+  type DailyReminderRecord,
+} from "@/services/reminder/daily-reminder.service";
+import {
   createLiveClassSession,
   updateLiveClassSession,
 } from "@/services/live-class/live-class.service";
@@ -30,6 +38,7 @@ import {
 import {
   createAdminBook,
   deleteAdminBook,
+  getAdminBooks,
   updateAdminBook,
 } from "@/services/book/book.service";
 import {
@@ -627,6 +636,8 @@ export async function createBookAction(formData: FormData) {
     await createAdminBook({
       title: storageTitle,
       slug: cleanValue(formData.get("slug")),
+      author: cleanValue(formData.get("author")),
+      language: cleanValue(formData.get("language")),
       category: cleanValue(formData.get("category")) || "Quran",
       format: cleanValue(formData.get("format")) || "PDF Guide",
       pages: Number(formData.get("pages") || 1),
@@ -704,6 +715,8 @@ export async function updateBookAction(formData: FormData) {
       id: cleanValue(formData.get("id")),
       title: storageTitle,
       slug: cleanValue(formData.get("slug")),
+      author: cleanValue(formData.get("author")),
+      language: cleanValue(formData.get("language")),
       category: cleanValue(formData.get("category")) || "Quran",
       format: cleanValue(formData.get("format")) || "PDF Guide",
       pages: Number(formData.get("pages") || 1),
@@ -1338,9 +1351,15 @@ export async function createMediaRecordAction(formData: FormData) {
   redirect(buildAdminRedirect("success=media-created", view));
 }
 
-export async function saveDailySlideAction(formData: FormData) {
+export type DailySlideActionResult = {
+  ok: boolean;
+  kind: "success" | "error" | "info";
+  message: string;
+  slides?: import("@/services/slider/daily-slider.service").DailyGuidanceSlide[];
+};
+
+export async function saveDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   const user = await requireFullAdminAccess();
-  const view = "slider";
   const id = cleanValue(formData.get("id")) || undefined;
   const rawCategory = cleanValue(formData.get("category"));
   const category = (["hadith", "fiqh", "arabic", "reminder"].includes(rawCategory)
@@ -1360,19 +1379,35 @@ export async function saveDailySlideAction(formData: FormData) {
   const endsAt = cleanValue(formData.get("endsAt")) || undefined;
 
   if (!requireAtLeastOne(titleEn, titleUr, titleAr) || !isSafeUrl(rawReadMoreUrl)) {
-    redirect(buildAdminRedirect("error=slider-save-failed", view));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please enter a valid title and safe Read More URL.",
+    };
   }
 
-  const uploadedImage = await resolveAdminUpload(
-    formData.get("slideImageFile"),
-    "slider",
-    "slider-save-failed",
-    view
-  );
+  let uploadedImageUrl: string | undefined;
+  const slideImageFile = formData.get("slideImageFile");
+  if (slideImageFile instanceof File && slideImageFile.size > 0) {
+    try {
+      const uploaded = await saveUploadedFile(slideImageFile, "slider");
+      uploadedImageUrl = uploaded?.url;
+    } catch {
+      return {
+        ok: false,
+        kind: "error",
+        message: "Unable to upload slide image. Please try again.",
+      };
+    }
+  }
 
-  const imageUrl = uploadedImage?.url || rawImageUrl || "/images/hero.webp";
+  const imageUrl = uploadedImageUrl || rawImageUrl || "/images/hero.webp";
   if (!isSafeUrl(imageUrl)) {
-    redirect(buildAdminRedirect("error=slider-save-failed", view));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please provide a valid image URL.",
+    };
   }
 
   try {
@@ -1395,26 +1430,40 @@ export async function saveDailySlideAction(formData: FormData) {
       actorId: user.id,
       actorRole: user.role,
       targetType: "slider",
-      targetId: saved.id,
+      targetId: saved.slide.id,
     });
-  } catch {
-    redirect(buildAdminRedirect("error=slider-save-failed", view));
-  }
 
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-saved", view));
+    revalidatePath("/");
+    revalidatePath("/admin");
+
+    return {
+      ok: true,
+      kind: id ? "info" : "success",
+      message: id ? "Slide updated successfully." : "Slide saved successfully.",
+      slides: saved.slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to save slide. Please try again.",
+    };
+  }
 }
 
-export async function deleteDailySlideAction(formData: FormData) {
+export async function deleteDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   const user = await requireFullAdminAccess();
   const id = cleanValue(formData.get("id"));
   if (!id) {
-    redirect(buildAdminRedirect("error=slider-delete-failed", "slider"));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete slide. Please try again.",
+    };
   }
 
   try {
-    await deleteDailyGuidanceSlide(id);
+    const result = await deleteDailyGuidanceSlide(id);
     logSecurityEvent({
       action: "admin.slider_delete",
       outcome: "SUCCESS",
@@ -1423,43 +1472,87 @@ export async function deleteDailySlideAction(formData: FormData) {
       targetType: "slider",
       targetId: id,
     });
-  } catch {
-    redirect(buildAdminRedirect("error=slider-delete-failed", "slider"));
-  }
 
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-deleted", "slider"));
+    revalidatePath("/");
+    revalidatePath("/admin");
+
+    return {
+      ok: true,
+      kind: "success",
+      message: "Slide deleted successfully.",
+      slides: result.slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete slide. Please try again.",
+    };
+  }
 }
 
-export async function toggleDailySlideAction(formData: FormData) {
+export async function toggleDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   await requireFullAdminAccess();
   const id = cleanValue(formData.get("id"));
   const active = cleanValue(formData.get("active")) === "true";
 
   if (!id) {
-    redirect(buildAdminRedirect("error=slider-save-failed", "slider"));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
   }
 
-  await toggleDailyGuidanceSlide(id, active);
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-saved", "slider"));
+  try {
+    const slides = await toggleDailyGuidanceSlide(id, active);
+    revalidatePath("/");
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "info",
+      message: "Slide updated successfully.",
+      slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
+  }
 }
 
-export async function reorderDailySlideAction(formData: FormData) {
+export async function reorderDailySlideAction(formData: FormData): Promise<DailySlideActionResult> {
   await requireFullAdminAccess();
   const id = cleanValue(formData.get("id"));
   const direction = cleanValue(formData.get("direction")) === "up" ? "up" : "down";
 
   if (!id) {
-    redirect(buildAdminRedirect("error=slider-save-failed", "slider"));
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
   }
 
-  await reorderDailyGuidanceSlide(id, direction);
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect(buildAdminRedirect("success=slider-saved", "slider"));
+  try {
+    const slides = await reorderDailyGuidanceSlide(id, direction);
+    revalidatePath("/");
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "info",
+      message: "Slide updated successfully.",
+      slides,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update slide. Please try again.",
+    };
+  }
 }
 
 export async function updateTeacherApprovalAction(formData: FormData) {
@@ -1552,4 +1645,522 @@ export async function updateTeacherApprovalAction(formData: FormData) {
   revalidatePath("/teachers");
   revalidatePath("/teacher");
   redirect(buildAdminRedirect("success=teacher-approval-updated", view));
+}
+
+export async function deleteUserAccountAction(formData: FormData): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  const actor = await requireFullAdminAccess();
+  const userId = cleanValue(formData.get("userId"));
+
+  if (!userId) {
+    return { ok: false, message: "Invalid account selected." };
+  }
+
+  if (userId === actor.id) {
+    return { ok: false, message: "You cannot remove your own account." };
+  }
+
+  try {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+
+    if (!targetUser) {
+      return { ok: false, message: "Account not found." };
+    }
+
+    if (!["STUDENT", "PARENT", "TEACHER"].includes(targetUser.role)) {
+      return {
+        ok: false,
+        message: "Only student, parent, and teacher accounts can be removed here.",
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.blog.updateMany({
+        where: { authorId: targetUser.id },
+        data: { authorId: null },
+      });
+
+      await tx.user.delete({
+        where: { id: targetUser.id },
+      });
+    });
+
+    logSecurityEvent({
+      action: "admin.user_delete",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "user",
+      targetId: targetUser.id,
+      detail: targetUser.role,
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/teachers");
+    revalidatePath("/courses");
+
+    return {
+      ok: true,
+      message: "Account dropped out and removed successfully.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Unable to remove account. Please try again.",
+    };
+  }
+}
+
+export type DailyReminderActionResult = {
+  ok: boolean;
+  kind: "success" | "error" | "info";
+  message: string;
+  reminders?: DailyReminderRecord[];
+};
+
+export async function saveDailyReminderAction(
+  formData: FormData
+): Promise<DailyReminderActionResult> {
+  const actor = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id")) || undefined;
+  const rawCat = cleanValue(formData.get("category")).toUpperCase();
+  const category = (["QURAN", "HADITH", "FIQH", "NASEEHAH", "QUOTE"].includes(rawCat)
+    ? rawCat
+    : "HADITH") as DailyReminderCategory;
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const status = (rawStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  const title = cleanValue(formData.get("title"));
+  if (!title) {
+    return { ok: false, kind: "error", message: "Reminder title is required." };
+  }
+
+  try {
+    const saved = await upsertAdminReminder({
+      id,
+      category,
+      title,
+      shortDescription: cleanValue(formData.get("shortDescription")),
+      arabicText: cleanValue(formData.get("arabicText")),
+      englishTranslation: cleanValue(formData.get("englishTranslation")),
+      urduTranslation: cleanValue(formData.get("urduTranslation")),
+      sourceReference: cleanValue(formData.get("sourceReference")),
+      authenticityGrade: cleanValue(formData.get("authenticityGrade")),
+      publishedDate: cleanValue(formData.get("publishedDate")),
+      status,
+      localeContent: {
+        title: {
+          en: title,
+          ur: cleanValue(formData.get("titleUr")) || undefined,
+          ar: cleanValue(formData.get("titleAr")) || undefined,
+        },
+        shortDescription: {
+          en: cleanValue(formData.get("shortDescription")) || undefined,
+          ur: cleanValue(formData.get("shortDescriptionUr")) || undefined,
+          ar: cleanValue(formData.get("shortDescriptionAr")) || undefined,
+        },
+      },
+      createdById: actor.id,
+    });
+
+    logSecurityEvent({
+      action: "admin.reminder_upsert",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "reminder",
+      targetId: saved.id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/daily-reminders");
+    revalidatePath(`/daily-reminders/${saved.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+
+    const reminders = await getAdminReminders();
+    return {
+      ok: true,
+      kind: id ? "info" : "success",
+      message: id ? "Reminder updated successfully." : "Reminder saved successfully.",
+      reminders,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to save reminder. Please try again.",
+    };
+  }
+}
+
+export async function toggleDailyReminderStatusAction(
+  formData: FormData
+): Promise<DailyReminderActionResult> {
+  const actor = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const status = (rawStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid reminder selected." };
+  }
+
+  try {
+    const updated = await toggleAdminReminderStatus(id, status);
+    logSecurityEvent({
+      action: "admin.reminder_status",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "reminder",
+      targetId: id,
+      detail: status,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/daily-reminders");
+    revalidatePath(`/daily-reminders/${updated.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+
+    const reminders = await getAdminReminders();
+    return {
+      ok: true,
+      kind: "info",
+      message: status === "PUBLISHED" ? "Reminder published." : "Reminder moved to draft.",
+      reminders,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update reminder status.",
+    };
+  }
+}
+
+export async function deleteDailyReminderAction(
+  formData: FormData
+): Promise<DailyReminderActionResult> {
+  const actor = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid reminder selected." };
+  }
+
+  try {
+    await deleteAdminReminder(id);
+    logSecurityEvent({
+      action: "admin.reminder_delete",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "reminder",
+      targetId: id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/daily-reminders");
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+
+    const reminders = await getAdminReminders();
+    return {
+      ok: true,
+      kind: "success",
+      message: "Reminder deleted successfully.",
+      reminders,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete reminder. Please try again.",
+    };
+  }
+}
+
+export type AdminBookRecord = {
+  id: string;
+  title: string;
+  slug: string;
+  author: string | null;
+  language: string | null;
+  category: string;
+  format: string;
+  pages: number;
+  summary: string;
+  featuredNote: string | null;
+  fileUrl: string | null;
+  coverUrl: string | null;
+  localeContent: {
+    title?: Partial<Record<"en" | "ur" | "ar", string>>;
+    summary?: Partial<Record<"en" | "ur" | "ar", string>>;
+    featuredNote?: Partial<Record<"en" | "ur" | "ar", string>>;
+  } | null;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  updatedAt: string;
+};
+
+export type BookActionResult = {
+  ok: boolean;
+  kind: "success" | "error" | "info";
+  message: string;
+  books?: AdminBookRecord[];
+};
+
+function serializeAdminBooks(
+  rows: Awaited<ReturnType<typeof getAdminBooks>>
+): AdminBookRecord[] {
+  return rows.map((book) => ({
+    id: book.id,
+    title: book.title,
+    slug: book.slug,
+    author: book.author ?? null,
+    language: book.language ?? null,
+    category: book.category,
+    format: book.format,
+    pages: book.pages,
+    summary: book.summary,
+    featuredNote: book.featuredNote ?? null,
+    fileUrl: book.fileUrl ?? null,
+    coverUrl: book.coverUrl ?? null,
+    localeContent:
+      book.localeContent && typeof book.localeContent === "object" && !Array.isArray(book.localeContent)
+        ? (book.localeContent as AdminBookRecord["localeContent"])
+        : null,
+    status: book.status,
+    updatedAt: book.updatedAt.toISOString(),
+  }));
+}
+
+export async function saveBookAction(formData: FormData): Promise<BookActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const bookFile = formData.get("bookFile");
+  const coverFile = formData.get("coverFile");
+  const detectedTitle = titleFromFile(bookFile);
+  const titleParts = readLocaleInputs(formData, "title");
+  const storageTitle =
+    pickStorageText(titleParts.en, titleParts.ur, titleParts.ar) || detectedTitle;
+
+  if (!requireAtLeastOne(titleParts.en, titleParts.ur, titleParts.ar, storageTitle)) {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please provide a book title (English, Urdu, or Arabic).",
+    };
+  }
+
+  const summaryParts = readLocaleInputs(formData, "summary");
+  const featuredNoteParts = readLocaleInputs(formData, "featuredNote");
+  const fallbackSummary = storageTitle ? `Study resource for ${storageTitle}.` : "";
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const status = (rawStatus === "PUBLISHED" || rawStatus === "ARCHIVED" ? rawStatus : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  try {
+    const uploadedFile = await saveUploadedFile(bookFile, "books/files");
+    const uploadedCover = await saveUploadedFile(coverFile, "books/covers");
+    const fileUrl = uploadedFile?.url || cleanValue(formData.get("fileUrl"));
+    const coverUrl = uploadedCover?.url || cleanValue(formData.get("coverUrl"));
+
+    if ((fileUrl && !isSafeUrl(fileUrl)) || (coverUrl && !isSafeUrl(coverUrl))) {
+      return {
+        ok: false,
+        kind: "error",
+        message: "Please enter valid http(s) or local upload URLs for book and cover files.",
+      };
+    }
+
+    const summaryText =
+      pickStorageText(summaryParts.en, summaryParts.ur, summaryParts.ar) || fallbackSummary;
+    const featuredNoteText = pickStorageText(
+      featuredNoteParts.en,
+      featuredNoteParts.ur,
+      featuredNoteParts.ar
+    );
+
+    const payload = {
+      title: storageTitle,
+      slug: cleanValue(formData.get("slug")),
+      author: cleanValue(formData.get("author")),
+      language: cleanValue(formData.get("language")),
+      category: cleanValue(formData.get("category")) || "Quran",
+      format: cleanValue(formData.get("format")) || "PDF Guide",
+      pages: Math.max(1, Number(formData.get("pages") || 1)),
+      summary: summaryText,
+      featuredNote: featuredNoteText,
+      fileUrl,
+      coverUrl,
+      localeContent: {
+        title: buildLocaleField(titleParts.en || storageTitle, titleParts.ur, titleParts.ar),
+        summary: buildLocaleField(summaryParts.en || fallbackSummary, summaryParts.ur, summaryParts.ar),
+        featuredNote: buildLocaleField(
+          featuredNoteParts.en,
+          featuredNoteParts.ur,
+          featuredNoteParts.ar
+        ),
+      },
+      status,
+    };
+
+    const saved = id
+      ? await updateAdminBook({ id, ...payload })
+      : await createAdminBook(payload);
+
+    logSecurityEvent({
+      action: id ? "admin.book_update" : "admin.book_create",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "book",
+      targetId: saved.id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/books");
+    revalidatePath(`/books/${saved.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-search-catalog");
+
+    const books = serializeAdminBooks(await getAdminBooks());
+    return {
+      ok: true,
+      kind: id ? "info" : "success",
+      message: id ? "Book updated successfully." : "Book added successfully.",
+      books,
+    };
+  } catch (error) {
+    console.error("Book save failed", error);
+    if (isUploadStorageError(error)) {
+      return {
+        ok: false,
+        kind: "error",
+        message: "Upload storage is unavailable in this environment. Please provide a valid URL or configure Vercel Blob.",
+      };
+    }
+    return {
+      ok: false,
+      kind: "error",
+      message: error instanceof Error ? error.message : "Unable to save book. Please try again.",
+    };
+  }
+}
+
+export async function toggleBookStatusAction(formData: FormData): Promise<BookActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const nextStatus = (rawStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid book selected." };
+  }
+
+  try {
+    const existing = await prisma.libraryBook.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+    if (!existing) {
+      return { ok: false, kind: "error", message: "Book not found." };
+    }
+
+    await prisma.libraryBook.update({
+      where: { id },
+      data: { status: nextStatus },
+    });
+
+    logSecurityEvent({
+      action: "admin.book_status",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "book",
+      targetId: id,
+      detail: nextStatus,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/books");
+    revalidatePath(`/books/${existing.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-search-catalog");
+
+    const books = serializeAdminBooks(await getAdminBooks());
+    return {
+      ok: true,
+      kind: "info",
+      message: nextStatus === "PUBLISHED" ? "Book published." : "Book moved to draft.",
+      books,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to update book status.",
+    };
+  }
+}
+
+export async function deleteBookWorkspaceAction(formData: FormData): Promise<BookActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid book selected." };
+  }
+
+  try {
+    await deleteAdminBook(id);
+    logSecurityEvent({
+      action: "admin.book_delete",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "book",
+      targetId: id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/books");
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-search-catalog");
+
+    const books = serializeAdminBooks(await getAdminBooks());
+    return {
+      ok: true,
+      kind: "success",
+      message: "Book deleted successfully.",
+      books,
+    };
+  } catch {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to delete book. Please try again.",
+    };
+  }
 }

@@ -20,6 +20,9 @@ import {
 } from "lucide-react";
 import { StructuredEditor } from "@/components/admin/StructuredEditor";
 import { DailySliderWorkspace } from "@/components/admin/DailySliderWorkspace";
+import { DailyRemindersWorkspace } from "@/components/admin/DailyRemindersWorkspace";
+import { BooksWorkspace } from "@/components/admin/BooksWorkspace";
+import { UserDeleteButton } from "@/components/admin/UserDeleteButton";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import {
   resolveLocalizedInlineText,
@@ -40,8 +43,9 @@ import {
   getSiteSettings,
 } from "@/services/settings/site-settings.service";
 import { getAllDailyGuidanceSlides } from "@/services/slider/daily-slider.service";
+import { getAdminReminders } from "@/services/reminder/daily-reminder.service";
 import {
-  createBookAction,
+  type AdminBookRecord,
   createBlogAction,
   createAssignmentAction,
   createCourseAction,
@@ -50,20 +54,25 @@ import {
   createLessonAction,
   createMediaRecordAction,
   createPaymentAction,
-  deleteBookAction,
   deleteBlogAction,
+  deleteBookWorkspaceAction,
   deleteCourseAction,
+  deleteDailyReminderAction,
   deleteDailySlideAction,
+  deleteUserAccountAction,
   issueCertificateAction,
   reorderDailySlideAction,
+  saveBookAction,
+  saveDailyReminderAction,
   saveDailySlideAction,
   saveHomepageHeroSettingsAction,
   saveSiteSettingsAction,
   toggleBlogStatusAction,
+  toggleBookStatusAction,
   toggleCourseStatusAction,
+  toggleDailyReminderStatusAction,
   toggleDailySlideAction,
   updateAdmissionStatusAction,
-  updateBookAction,
   updateBlogAction,
   updateCourseAction,
   updateLiveClassAction,
@@ -210,6 +219,7 @@ type WorkspaceView =
   | "media"
   | "notifications"
   | "operations"
+  | "reminders"
   | "slider"
   | "settings";
 
@@ -232,6 +242,7 @@ const workspaceViews: WorkspaceView[] = [
   "media",
   "notifications",
   "operations",
+  "reminders",
   "slider",
   "settings",
 ];
@@ -631,13 +642,14 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     // Keep the admin workspace available while database content is still sparse.
   }
 
-  const [blogs, courses, books, siteSettings, heroSettings, sliderSlides] = await Promise.all([
+  const [blogs, courses, books, siteSettings, heroSettings, sliderSlides, adminReminders] = await Promise.all([
     getAdminBlogs(),
     getAdminCourses(),
     getAdminBooks(),
     getSiteSettings(),
     getHomepageHeroSettings(),
     getAllDailyGuidanceSlides(),
+    getAdminReminders(),
   ]);
   const adminBrandName = resolveLocalizedInlineText(siteSettings.brandName, locale);
   const siteSettingsForm = {
@@ -702,16 +714,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     return matchesSearch && matchesStatus;
   });
 
-  const filteredBooks = books.filter((book) => {
-    const matchesSearch = !searchTerm
-      ? true
-      : [book.title, book.slug, book.category, book.format]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(searchTerm));
-    const matchesStatus = statusFilter === "ALL" ? true : book.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-
   const notice = getStatusMessage(searchParams.success || searchParams.error, copy);
   const totalDrafts =
     blogs.filter((item) => item.status === "DRAFT").length +
@@ -751,6 +753,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
       items: [
         { view: "blogs", label: "Articles", icon: FileText },
         { view: "books", label: "Books", icon: Library },
+        { view: "reminders", label: "Daily Reminders", icon: BookOpen },
         { view: "slider", label: "Daily Slider", icon: SlidersHorizontal },
         { view: "media", label: "Media Library", icon: ImageIcon },
       ],
@@ -1099,7 +1102,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                     <th>Phone</th>
                     <th>{kind === "teachers" ? "Courses" : "Enrollments"}</th>
                     <th>Joined</th>
-                    {kind === "teachers" ? <th>Actions</th> : null}
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1129,32 +1132,37 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                             : user._count?.enrollments ?? 0}
                         </td>
                         <td>{formatDate(user.createdAt, locale, copy.meta.recent)}</td>
-                        {kind === "teachers" ? (
-                          <td>
-                            <div className={styles.inlineAction}>
-                              {approval !== "APPROVED" ? (
-                                <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
-                                  <input type="hidden" name="view" value="teachers" />
-                                  <input type="hidden" name="userId" value={user.id} />
-                                  <input type="hidden" name="approvalStatus" value="APPROVED" />
-                                  <button type="submit" className={styles.miniButton}>
-                                    Approve
-                                  </button>
-                                </form>
-                              ) : null}
-                              {approval !== "REJECTED" ? (
-                                <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
-                                  <input type="hidden" name="view" value="teachers" />
-                                  <input type="hidden" name="userId" value={user.id} />
-                                  <input type="hidden" name="approvalStatus" value="REJECTED" />
-                                  <button type="submit" className={styles.dangerButton}>
-                                    Reject
-                                  </button>
-                                </form>
-                              ) : null}
-                            </div>
-                          </td>
-                        ) : null}
+                        <td>
+                          <div className={styles.inlineAction}>
+                            {kind === "teachers" && approval !== "APPROVED" ? (
+                              <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
+                                <input type="hidden" name="view" value="teachers" />
+                                <input type="hidden" name="userId" value={user.id} />
+                                <input type="hidden" name="approvalStatus" value="APPROVED" />
+                                <button type="submit" className={styles.miniButton}>
+                                  Approve
+                                </button>
+                              </form>
+                            ) : null}
+                            {kind === "teachers" && approval !== "REJECTED" ? (
+                              <form action={updateTeacherApprovalAction} className={styles.inlineAction}>
+                                <input type="hidden" name="view" value="teachers" />
+                                <input type="hidden" name="userId" value={user.id} />
+                                <input type="hidden" name="approvalStatus" value="REJECTED" />
+                                <button type="submit" className={styles.dangerButton}>
+                                  Reject
+                                </button>
+                              </form>
+                            ) : null}
+                            <UserDeleteButton
+                              userId={user.id}
+                              userName={user.name || "Unnamed account"}
+                              userEmail={user.email}
+                              userRole={user.role}
+                              deleteAction={deleteUserAccountAction}
+                            />
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
@@ -2703,6 +2711,16 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
               </div>
               <div className={styles.formSplit}>
                 <label className={styles.field}>
+                  <span>Author</span>
+                  <input name="author" placeholder="Author or compiler name" />
+                </label>
+                <label className={styles.field}>
+                  <span>Language</span>
+                  <input name="language" placeholder="English / Urdu / Arabic" />
+                </label>
+              </div>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
                   <span>{copy.common.slug}</span>
                   <input name="slug" placeholder="auto-generate-ho-jayega" />
                 </label>
@@ -3006,248 +3024,36 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
   }
 
   function renderBookWorkspace() {
+    const serializedBooks: AdminBookRecord[] = books.map((book) => ({
+      id: book.id,
+      title: book.title,
+      slug: book.slug,
+      author: book.author ?? null,
+      language: book.language ?? null,
+      category: book.category,
+      format: book.format,
+      pages: book.pages,
+      summary: book.summary,
+      featuredNote: book.featuredNote ?? null,
+      fileUrl: book.fileUrl ?? null,
+      coverUrl: book.coverUrl ?? null,
+      localeContent:
+        book.localeContent && typeof book.localeContent === "object" && !Array.isArray(book.localeContent)
+          ? (book.localeContent as AdminBookRecord["localeContent"])
+          : null,
+      status: book.status,
+      updatedAt: book.updatedAt.toISOString(),
+    }));
+
     return (
       <div className={styles.workspaceStack}>
         {renderWorkspaceHeader(copy.modules.books.title, copy.modules.books.description)}
-        {renderFilterBar()}
-        <div className={styles.workspaceColumns}>
-          <article className={styles.editorCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.views.books}</span>
-                <h3>{copy.modules.books.createTitle}</h3>
-              </div>
-            </div>
-            <form
-              action={createBookAction}
-              className={styles.adminForm}
-              autoComplete="off"
-            >
-              <input type="hidden" name="view" value="books" />
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.title}</span>
-                  <input name="title" placeholder="Book title" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.titleUrdu}</span>
-                  <input name="titleUrdu" dir="rtl" placeholder="Urdu book title" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.slug}</span>
-                  <input name="slug" placeholder="auto-generate-ho-jayega" />
-                </label>
-                <div className={styles.infoPanel}>
-                  <strong>{copy.modules.books.title}</strong>
-                  <p>{copy.modules.books.description}</p>
-                </div>
-              </div>
-              <div className={styles.formTriple}>
-                <label className={styles.field}>
-                  <span>{copy.common.category}</span>
-                  <select name="category" defaultValue="Quran">
-                    <option value="Quran">Quran</option>
-                    <option value="Fiqh">Fiqh</option>
-                    <option value="Aqidah">Aqidah</option>
-                    <option value="Character">Character</option>
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.status}</span>
-                  <select name="status" defaultValue="PUBLISHED">
-                    {statusOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.pages}</span>
-                  <input name="pages" type="number" min="1" defaultValue="32" />
-                </label>
-              </div>
-              <label className={styles.field}>
-                <span>{copy.common.format}</span>
-                <input name="format" defaultValue="PDF Guide" required />
-              </label>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Upload book from PC</span>
-                  <input name="bookFile" type="file" accept=".pdf,.doc,.docx,.epub" />
-                </label>
-                <label className={styles.field}>
-                  <span>Upload cover from PC</span>
-                  <input name="coverFile" type="file" accept="image/*" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Book file URL</span>
-                  <input
-                    name="fileUrl"
-                    type="url"
-                    placeholder="https://.../book.pdf"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span>Cover image URL</span>
-                  <input
-                    name="coverUrl"
-                    type="url"
-                    placeholder="https://.../cover.webp"
-                    autoComplete="off"
-                  />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.summary}</span>
-                  <textarea name="summary" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.summaryUrdu}</span>
-                  <textarea name="summaryUrdu" dir="rtl" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.featuredNote}</span>
-                  <textarea name="featuredNote" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.featuredNoteUrdu}</span>
-                  <textarea name="featuredNoteUrdu" dir="rtl" />
-                </label>
-              </div>
-              <button type="submit" className={styles.primaryAction}>
-                {copy.modules.books.create}
-              </button>
-            </form>
-          </article>
-
-          <article className={styles.listCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.common.totalItems}</span>
-                <h3>{copy.modules.books.listTitle}</h3>
-              </div>
-              <span className={styles.counterBadge}>{filteredBooks.length}</span>
-            </div>
-            <div className={styles.recordList}>
-              {filteredBooks.length ? (
-                filteredBooks.map((book) => (
-                  <div key={book.id} className={styles.recordItem}>
-                    <div className={styles.recordTop}>
-                      <strong>{resolveLocalizedInlineText(book.title, locale)}</strong>
-                      <span className={styles.statusPill}>{book.status}</span>
-                    </div>
-                    <p className={styles.recordMeta}>
-                      {book.category} | {book.format} | {book.pages}
-                    </p>
-                    <details className={styles.editDetails}>
-                      <summary className={styles.editSummary}>{copy.common.edit}</summary>
-                      <form
-                        action={updateBookAction}
-                        className={styles.editForm}
-                      >
-                        <input type="hidden" name="id" value={book.id} />
-                        <input type="hidden" name="view" value="books" />
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>{copy.common.title}</span>
-                            <input name="title" defaultValue={book.title} required />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.slug}</span>
-                            <input name="slug" defaultValue={book.slug} />
-                          </label>
-                        </div>
-                        <div className={styles.formTriple}>
-                          <label className={styles.field}>
-                            <span>{copy.common.category}</span>
-                            <input name="category" defaultValue={book.category} />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.format}</span>
-                            <input name="format" defaultValue={book.format} />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.pages}</span>
-                            <input name="pages" type="number" defaultValue={book.pages} />
-                          </label>
-                        </div>
-                        <label className={styles.field}>
-                          <span>{copy.common.status}</span>
-                          <select name="status" defaultValue={book.status}>
-                            {statusOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>Upload book from PC</span>
-                            <input name="bookFile" type="file" accept=".pdf,.doc,.docx,.epub" />
-                          </label>
-                          <label className={styles.field}>
-                            <span>Upload cover from PC</span>
-                            <input name="coverFile" type="file" accept="image/*" />
-                          </label>
-                        </div>
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>Book file URL</span>
-                            <input
-                              name="fileUrl"
-                              type="url"
-                              defaultValue={book.fileUrl || ""}
-                              placeholder="https://.../book.pdf"
-                            />
-                          </label>
-                          <label className={styles.field}>
-                            <span>Cover image URL</span>
-                            <input
-                              name="coverUrl"
-                              type="url"
-                              defaultValue={book.coverUrl || ""}
-                              placeholder="https://.../cover.webp"
-                            />
-                          </label>
-                        </div>
-                        <label className={styles.field}>
-                          <span>{copy.common.summary}</span>
-                          <textarea name="summary" defaultValue={book.summary} required />
-                        </label>
-                        <label className={styles.field}>
-                          <span>{copy.common.featuredNote}</span>
-                          <textarea name="featuredNote" defaultValue={book.featuredNote || ""} />
-                        </label>
-                        <button type="submit" className={styles.secondaryAction}>
-                          {copy.common.save}
-                        </button>
-                      </form>
-                    </details>
-                    <form action={deleteBookAction} className={styles.inlineAction}>
-                      <input type="hidden" name="id" value={book.id} />
-                      <input type="hidden" name="view" value="books" />
-                      <button type="submit" className={styles.dangerButton}>
-                        {copy.common.delete}
-                      </button>
-                    </form>
-                  </div>
-                ))
-              ) : (
-                <div className={styles.emptyState}>{copy.modules.books.empty}</div>
-              )}
-            </div>
-          </article>
-        </div>
+        <BooksWorkspace
+          books={serializedBooks}
+          saveAction={saveBookAction}
+          toggleAction={toggleBookStatusAction}
+          deleteAction={deleteBookWorkspaceAction}
+        />
       </div>
     );
   }
@@ -3624,6 +3430,17 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     );
   }
 
+  function renderRemindersWorkspace() {
+    return (
+      <DailyRemindersWorkspace
+        reminders={adminReminders}
+        saveAction={saveDailyReminderAction}
+        toggleAction={toggleDailyReminderStatusAction}
+        deleteAction={deleteDailyReminderAction}
+      />
+    );
+  }
+
   function renderSliderWorkspace() {
     return (
       <DailySliderWorkspace
@@ -3757,7 +3574,9 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                                   ? renderMediaWorkspace()
                                   : view === "notifications"
                                     ? renderNotificationsWorkspace()
-                                    : view === "slider"
+                                    : view === "reminders"
+                                      ? renderRemindersWorkspace()
+                                      : view === "slider"
                                       ? renderSliderWorkspace()
                                       : renderSettingsWorkspace()}
         </div>

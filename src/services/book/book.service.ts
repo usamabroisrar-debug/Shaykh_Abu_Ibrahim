@@ -1,4 +1,4 @@
-﻿import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 import { shouldUseDatabaseReads } from "@/lib/server";
 import { type Book, type BookCategory } from "@/data/books";
 import { normalizeSlug } from "@/utils/slug";
@@ -68,6 +68,8 @@ function mapDatabaseBook(book: {
   id: string;
   title: string;
   slug: string;
+  author?: string | null;
+  language?: string | null;
   category: string;
   format: string;
   pages: number;
@@ -86,6 +88,8 @@ function mapDatabaseBook(book: {
     id: book.id,
     title: title || book.title,
     slug: book.slug,
+    author: book.author || null,
+    language: book.language || null,
     category: normalizeCategory(book.category),
     format: book.format,
     pages: book.pages,
@@ -121,6 +125,46 @@ export async function getPublicBooks(limit?: number) {
   const merged = databaseBooks.map(mapDatabaseBook);
 
   return typeof limit === "number" ? merged.slice(0, limit) : merged;
+}
+
+export async function getPublicBooksFiltered(options?: {
+  category?: string;
+  query?: string;
+  language?: string;
+}) {
+  if (!shouldUseDatabaseReads()) {
+    return [] as Book[];
+  }
+
+  const where: Record<string, unknown> = { status: "PUBLISHED" };
+  const category = options?.category?.trim();
+  const language = options?.language?.trim();
+  const query = options?.query?.trim();
+
+  if (category && category.toLowerCase() !== "all") {
+    where.category = { equals: normalizeCategory(category), mode: "insensitive" };
+  }
+  if (language && language.toLowerCase() !== "all") {
+    where.language = { contains: language, mode: "insensitive" };
+  }
+  if (query) {
+    where.OR = [
+      { title: { contains: query, mode: "insensitive" } },
+      { author: { contains: query, mode: "insensitive" } },
+      { summary: { contains: query, mode: "insensitive" } },
+      { category: { contains: query, mode: "insensitive" } },
+    ];
+  }
+
+  try {
+    const rows = await prisma.libraryBook.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+    });
+    return rows.map(mapDatabaseBook);
+  } catch {
+    return [];
+  }
 }
 
 export async function getPublicBookBySlug(slug: string) {
@@ -163,6 +207,8 @@ export async function getAdminBooks() {
 export async function createAdminBook(input: {
   title: string;
   slug?: string;
+  author?: string;
+  language?: string;
   category: string;
   format: string;
   pages: number;
@@ -180,6 +226,8 @@ export async function createAdminBook(input: {
     data: {
       title,
       slug,
+      author: input.author?.trim() || null,
+      language: input.language?.trim() || null,
       category: normalizeCategory(input.category),
       format: input.format.trim(),
       pages: Math.max(1, input.pages || 1),
@@ -197,6 +245,8 @@ export async function updateAdminBook(input: {
   id: string;
   title: string;
   slug?: string;
+  author?: string;
+  language?: string;
   category: string;
   format: string;
   pages: number;
@@ -217,6 +267,8 @@ export async function updateAdminBook(input: {
     data: {
       title,
       slug,
+      author: input.author?.trim() || null,
+      language: input.language?.trim() || null,
       category: normalizeCategory(input.category),
       format: input.format.trim(),
       pages: Math.max(1, input.pages || 1),

@@ -12,31 +12,39 @@ const navLabelsByLocale: Record<
   SiteLocale,
   {
     home: string;
+    about: string;
     courses: string;
     articles: string;
-    about: string;
+    dailyReminders: string;
+    books: string;
     contact: string;
   }
 > = {
   en: {
     home: "Home",
+    about: "About",
     courses: "Courses",
     articles: "Articles",
-    about: "About",
+    dailyReminders: "Daily Reminders",
+    books: "Books",
     contact: "Contact",
   },
   ur: {
     home: "ہوم",
+    about: "تعارف",
     courses: "کورسز",
     articles: "مضامین",
-    about: "تعارف",
+    dailyReminders: "روزانہ یاددہانیاں",
+    books: "کتب",
     contact: "رابطہ",
   },
   ar: {
     home: "الرئيسية",
+    about: "من نحن",
     courses: "الدورات",
     articles: "المقالات",
-    about: "من نحن",
+    dailyReminders: "التذكيرات اليومية",
+    books: "الكتب",
     contact: "تواصل",
   },
 };
@@ -49,6 +57,10 @@ export function NavLinks({ locale }: NavLinksProps) {
     <nav className={styles.nav} aria-label="Primary navigation">
       <Link href="/" className={styles.link}>
         {copy.home}
+      </Link>
+
+      <Link href="/about" className={styles.link}>
+        {copy.about}
       </Link>
 
       <div className={styles.dropdown}>
@@ -65,9 +77,15 @@ export function NavLinks({ locale }: NavLinksProps) {
       >
         {copy.articles}
       </Link>
-      <Link href="/about" className={styles.link}>
-        {copy.about}
+
+      <Link href="/daily-reminders" className={styles.link}>
+        {copy.dailyReminders}
       </Link>
+
+      <Link href="/books" className={styles.link}>
+        {copy.books}
+      </Link>
+
       <Link href="/contact" className={styles.link}>
         {copy.contact}
       </Link>

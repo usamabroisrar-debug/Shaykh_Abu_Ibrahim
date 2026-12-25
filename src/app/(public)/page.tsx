@@ -1,5 +1,6 @@
 import { Hero } from "@/components/home/hero/Hero";
 import { TrustStrip } from "@/components/home/trustStrip/TrustStrip";
+import { DailyReminderSection } from "@/components/home/dailyReminder/DailyReminderSection";
 import { DailySliderSection } from "@/components/home/dailySlider/DailySliderSection";
 import { CoursesSection } from "@/components/home/courses/CoursesSection";
 import { LearningApproach } from "@/components/home/learningApproach/LearningApproach";
@@ -22,6 +23,7 @@ export async function HomePageContent({
     <>
       <Hero locale={locale} />
       <TrustStrip locale={locale} />
+      <DailyReminderSection locale={locale} />
       {sections.showSlider ? <DailySliderSection locale={locale} /> : null}
       {sections.showCourses ? <CoursesSection locale={locale} /> : null}
       <LearningApproach locale={locale} />

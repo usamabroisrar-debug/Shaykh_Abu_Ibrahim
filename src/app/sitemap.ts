@@ -3,14 +3,16 @@ import { siteConfig } from "@/config/site";
 import { getPublishedBlogs } from "@/services/blog/blog.service";
 import { getPublicBooks } from "@/services/book/book.service";
 import { getPublicCourses } from "@/services/course/course.service";
+import { getAllPublishedReminderSlugs } from "@/services/reminder/daily-reminder.service";
 import { getPublicTeachers } from "@/services/teacher/teacher.service";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [courses, books, blogs, teachers] = await Promise.all([
+  const [courses, books, blogs, teachers, reminders] = await Promise.all([
     getPublicCourses(),
     getPublicBooks(),
     getPublishedBlogs(),
     getPublicTeachers(),
+    getAllPublishedReminderSlugs(),
   ]);
 
   const staticPages: MetadataRoute.Sitemap = [
@@ -117,7 +119,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const localizedPages: MetadataRoute.Sitemap = (["ur", "ar"] as const).flatMap((locale) =>
-    ["", "/about", "/courses", "/teachers", "/books", "/blog", "/admission", "/contact"].map(
+    ["", "/about", "/courses", "/teachers", "/books", "/blog", "/daily-reminders", "/admission", "/contact"].map(
       (subPath) => ({
         url: `${siteConfig.url}/locale/${locale}${subPath}`,
         lastModified: new Date(),
@@ -127,5 +129,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     )
   );
 
-  return [...staticPages, ...localizedPages, ...coursePages, ...teacherPages, ...bookPages, ...blogPages];
+  const reminderPages = reminders.map((item) => ({
+    url: `${siteConfig.url}/daily-reminders/${item.slug}`,
+    lastModified: item.updatedAt,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
+  return [...staticPages, ...localizedPages, ...coursePages, ...teacherPages, ...bookPages, ...reminderPages, ...blogPages];
 }

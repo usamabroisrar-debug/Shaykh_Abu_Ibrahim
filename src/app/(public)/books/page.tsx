@@ -4,12 +4,17 @@ import { buildMetadata } from "@/lib/metadata";
 export const revalidate = 300;
 
 export const metadata = buildMetadata({
-  title: "Books And Study Resources",
+  title: "Books & Islamic Library",
   description:
-    "Browse academy books, workbooks, and Islamic study companions supporting Quran, Fiqh, Aqidah, character, and revision pathways.",
+    "Browse published academy books, workbooks, and Islamic study companions across Quran, Fiqh, Aqidah, and character.",
   path: "/books",
 });
 
-export default function BooksRoute() {
-  return <BooksPage />;
+export default async function BooksRoute({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string; q?: string }>;
+}) {
+  const resolved = await searchParams;
+  return <BooksPage locale="en" searchParams={resolved} />;
 }

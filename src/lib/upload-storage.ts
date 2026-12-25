@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { put } from "@vercel/blob";
+import { del, put } from "@vercel/blob";
 import { normalizeSlug } from "@/utils/slug";
 
 export type StoredUpload = {
@@ -203,4 +203,33 @@ export async function saveUploadedFile(
     mimeType: normalizedMime || allowedMimes[0] || null,
     size: value.size,
   };
+}
+
+export async function deleteStoredUpload(url?: string | null): Promise<void> {
+  const value = url?.trim();
+  if (!value) return;
+
+  if (value.startsWith("/uploads/")) {
+    const baseDir = path.resolve(process.cwd(), "public", "uploads");
+    const relative = value.replace(/^\/uploads\//, "").replace(/\//g, path.sep);
+    const targetPath = path.resolve(baseDir, relative);
+    if (!targetPath.startsWith(baseDir + path.sep)) {
+      return;
+    }
+    try {
+      await unlink(targetPath);
+    } catch {
+      // Ignore missing local files during cleanup.
+    }
+    return;
+  }
+
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (blobToken && /^https:\/\/[^/]+\.public\.blob\.vercel-storage\.com\//i.test(value)) {
+    try {
+      await del(value, { token: blobToken });
+    } catch {
+      // Non-fatal cleanup failure.
+    }
+  }
 }

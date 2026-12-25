@@ -3,6 +3,7 @@ import { unstable_cache, updateTag } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isSafeUrl } from "@/lib/security";
+import { deleteStoredUpload } from "@/lib/upload-storage";
 import type { SiteLocale } from "@/lib/locale";
 
 export const DAILY_SLIDER_SETTING_KEY = "daily_guidance_slides";
@@ -146,23 +147,25 @@ function sanitizeSlide(raw: unknown, index: number): DailyGuidanceSlide | null {
   };
 }
 
+async function readSlidesDirect(): Promise<DailyGuidanceSlide[]> {
+  const record = await prisma.setting.findUnique({
+    where: { key: DAILY_SLIDER_SETTING_KEY },
+  });
+
+  if (!record || !Array.isArray(record.value)) {
+    return defaultSlides;
+  }
+
+  return record.value
+    .map((item, idx) => sanitizeSlide(item, idx))
+    .filter((item): item is DailyGuidanceSlide => Boolean(item))
+    .sort((a, b) => a.order - b.order);
+}
+
 const getCachedSlides = unstable_cache(
   async (): Promise<DailyGuidanceSlide[]> => {
     try {
-      const record = await prisma.setting.findUnique({
-        where: { key: DAILY_SLIDER_SETTING_KEY },
-      });
-
-      if (!record || !Array.isArray(record.value)) {
-        return defaultSlides;
-      }
-
-      const parsed = record.value
-        .map((item, idx) => sanitizeSlide(item, idx))
-        .filter((item): item is DailyGuidanceSlide => Boolean(item))
-        .sort((a, b) => a.order - b.order);
-
-      return parsed.length > 0 ? parsed : defaultSlides;
+      return await readSlidesDirect();
     } catch {
       return defaultSlides;
     }
@@ -179,14 +182,12 @@ export async function getActiveDailyGuidanceSlides(): Promise<DailyGuidanceSlide
   const slides = await getCachedSlides();
   const today = new Date().toISOString().slice(0, 10);
 
-  const visible = slides.filter((slide) => {
+  return slides.filter((slide) => {
     if (!slide.active) return false;
     if (slide.startsAt && slide.startsAt > today) return false;
     if (slide.endsAt && slide.endsAt < today) return false;
     return true;
   });
-
-  return visible.length > 0 ? visible : defaultSlides;
 }
 
 export function pickSlideText(
@@ -196,7 +197,7 @@ export function pickSlideText(
   return bucket[locale] || bucket.en || bucket.ur || bucket.ar || "";
 }
 
-async function persistSlides(slides: DailyGuidanceSlide[]) {
+async function persistSlides(slides: DailyGuidanceSlide[]): Promise<DailyGuidanceSlide[]> {
   const normalized = slides
     .map((slide, idx) => ({ ...slide, order: idx + 1 }))
     .sort((a, b) => a.order - b.order);
@@ -211,12 +212,13 @@ async function persistSlides(slides: DailyGuidanceSlide[]) {
   });
 
   updateTag(`setting:${DAILY_SLIDER_SETTING_KEY}`);
+  return normalized;
 }
 
 export async function upsertDailyGuidanceSlide(
   input: Omit<DailyGuidanceSlide, "id"> & { id?: string }
 ) {
-  const existing = await getAllDailyGuidanceSlides();
+  const existing = await readSlidesDirect();
   const id = input.id?.trim() || `slide-${randomUUID().slice(0, 8)}`;
   const nextSlide: DailyGuidanceSlide = {
     ...input,
@@ -230,31 +232,55 @@ export async function upsertDailyGuidanceSlide(
       : [...existing, nextSlide];
 
   updated.sort((a, b) => a.order - b.order);
-  await persistSlides(updated);
-  return nextSlide;
+  const persisted = await persistSlides(updated);
+  return { slide: nextSlide, slides: persisted };
 }
 
 export async function deleteDailyGuidanceSlide(id: string) {
-  const existing = await getAllDailyGuidanceSlides();
+  const existing = await readSlidesDirect();
+  const target = existing.find((item) => item.id === id);
+  if (!target) {
+    throw new Error("SLIDE_NOT_FOUND");
+  }
+
   const remaining = existing.filter((item) => item.id !== id);
-  await persistSlides(remaining);
+  const persisted = await persistSlides(remaining);
+
+  const verified = await readSlidesDirect();
+  if (verified.some((item) => item.id === id)) {
+    throw new Error("SLIDE_DELETE_UNCONFIRMED");
+  }
+
+  const stillReferenced = verified.some((item) => item.imageUrl === target.imageUrl);
+  if (!stillReferenced && target.imageUrl) {
+    await deleteStoredUpload(target.imageUrl);
+  }
+
+  return { deletedSlide: target, slides: persisted };
 }
 
 export async function toggleDailyGuidanceSlide(id: string, active: boolean) {
-  const existing = await getAllDailyGuidanceSlides();
+  const existing = await readSlidesDirect();
+  if (!existing.some((item) => item.id === id)) {
+    throw new Error("SLIDE_NOT_FOUND");
+  }
   const updated = existing.map((item) => (item.id === id ? { ...item, active } : item));
-  await persistSlides(updated);
+  return persistSlides(updated);
 }
 
 export async function reorderDailyGuidanceSlide(id: string, direction: "up" | "down") {
-  const existing = [...(await getAllDailyGuidanceSlides())].sort((a, b) => a.order - b.order);
+  const existing = [...(await readSlidesDirect())].sort((a, b) => a.order - b.order);
   const index = existing.findIndex((item) => item.id === id);
-  if (index < 0) return;
+  if (index < 0) {
+    throw new Error("SLIDE_NOT_FOUND");
+  }
 
   const targetIndex = direction === "up" ? index - 1 : index + 1;
-  if (targetIndex < 0 || targetIndex >= existing.length) return;
+  if (targetIndex < 0 || targetIndex >= existing.length) {
+    return existing;
+  }
 
   const [moved] = existing.splice(index, 1);
   existing.splice(targetIndex, 0, moved);
-  await persistSlides(existing);
+  return persistSlides(existing);
 }

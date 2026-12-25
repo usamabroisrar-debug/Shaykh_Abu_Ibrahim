@@ -27,6 +27,14 @@ enum Difficulty {
   HARD
 }
 
+enum ReminderCategory {
+  QURAN
+  HADITH
+  FIQH
+  NASEEHAH
+  QUOTE
+}
+
 enum AdmissionStatus {
   NEW
   REVIEWING
@@ -115,6 +123,8 @@ model User {
   mediaFiles          MediaFile[]
   passwordResetTokens PasswordResetToken[]
   teachingLiveSessions LiveClassSession[]    @relation("TeacherLiveSessions")
+  dailyRemindersCreated DailyReminder[]      @relation("ReminderAuthor")
+  reminderBookmarks     DailyReminderBookmark[]
 }
 
 model TeacherProfile {
@@ -233,6 +243,8 @@ model LibraryBook {
   id           String        @id @default(cuid())
   title        String
   slug         String        @unique
+  author       String?
+  language     String?
   category     String
   format       String
   pages        Int           @default(1)
@@ -244,6 +256,8 @@ model LibraryBook {
   status       PublishStatus @default(PUBLISHED)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+
+  @@index([status, updatedAt])
 }
 
 model QuizCategory {
@@ -536,4 +550,42 @@ model Setting {
   key       String   @unique
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+model DailyReminder {
+  id                 String           @id @default(cuid())
+  slug               String           @unique
+  category           ReminderCategory @default(HADITH)
+  title              String
+  shortDescription   String?
+  arabicText         String?
+  englishTranslation String?
+  urduTranslation    String?
+  sourceReference    String?
+  authenticityGrade  String?
+  publishedDate      DateTime         @default(now())
+  status             PublishStatus    @default(DRAFT)
+  localeContent      Json?
+  createdById        String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  createdBy          User?                   @relation("ReminderAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  bookmarks          DailyReminderBookmark[]
+
+  @@index([status, publishedDate])
+  @@index([category, status])
+}
+
+model DailyReminderBookmark {
+  id         String        @id @default(cuid())
+  userId     String
+  reminderId String
+  createdAt  DateTime      @default(now())
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminder   DailyReminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reminderId])
+  @@index([userId])
 }

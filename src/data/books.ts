@@ -6,6 +6,8 @@ export type Book = {
   id: string;
   title: LocalizedTextValue;
   slug: string;
+  author?: string | null;
+  language?: string | null;
   category: BookCategory;
   format: string;
   pages: number;
