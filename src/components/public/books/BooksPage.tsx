@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BookOpen } from "lucide-react";
 import { Card, Container, Section } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
@@ -29,6 +30,7 @@ export async function BooksPage({
       all: "All",
       searchPlaceholder: "Search title, author, or topic...",
       filterBtn: "Search",
+      clearBtn: "Clear",
       preview: "Details",
       readPdf: "Read PDF",
       download: "Download",
@@ -45,6 +47,7 @@ export async function BooksPage({
       all: "تمام",
       searchPlaceholder: "کتاب، مصنف یا موضوع تلاش کریں...",
       filterBtn: "تلاش",
+      clearBtn: "صاف کریں",
       preview: "تفصیلات",
       readPdf: "پی ڈی ایف پڑھیں",
       download: "ڈاؤن لوڈ",
@@ -60,6 +63,7 @@ export async function BooksPage({
       all: "الكل",
       searchPlaceholder: "ابحث بالعنوان أو المؤلف أو الموضوع...",
       filterBtn: "بحث",
+      clearBtn: "مسح",
       preview: "التفاصيل",
       readPdf: "قراءة PDF",
       download: "تنزيل",
@@ -114,34 +118,45 @@ export async function BooksPage({
                 defaultValue={query}
                 placeholder={copy.searchPlaceholder}
                 className={styles.searchInput}
+                aria-label={copy.searchPlaceholder}
               />
               <button type="submit" className={styles.searchBtn}>
                 {copy.filterBtn}
               </button>
+              {category || query ? (
+                <Link href={baseRoute} className={styles.clearBtn}>
+                  {copy.clearBtn}
+                </Link>
+              ) : null}
             </form>
           </div>
 
           {books.length ? (
-            <div className={styles.grid}>
+            <div className={styles.grid} data-count={Math.min(books.length, 4)}>
               {books.map((book) => (
                 <Card key={book.id} className={styles.card}>
-                  {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
-                    <Image
-                      src={book.coverUrl}
-                      alt={resolveLocalizedInlineText(book.title, locale)}
-                      width={600}
-                      height={360}
-                      sizes="(max-width: 768px) calc(100vw - 48px), 33vw"
-                      className={styles.cover}
-                      style={{ objectFit: "cover" }}
-                    />
-                  ) : book.coverUrl ? (
-                    <span
-                      className={styles.cover}
-                      style={{ backgroundImage: `url("${book.coverUrl}")` }}
-                      aria-hidden="true"
-                    />
-                  ) : null}
+                  <div className={styles.coverFrame}>
+                    {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
+                      <Image
+                        src={book.coverUrl}
+                        alt={resolveLocalizedInlineText(book.title, locale)}
+                        width={400}
+                        height={520}
+                        sizes="(max-width: 767px) calc(100vw - 64px), (max-width: 1099px) 44vw, 28vw"
+                        className={styles.coverImage}
+                      />
+                    ) : book.coverUrl ? (
+                      <span
+                        className={styles.coverBg}
+                        style={{ backgroundImage: `url("${book.coverUrl}")` }}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <span className={styles.coverPlaceholder} aria-hidden="true">
+                        <BookOpen size={36} strokeWidth={1.5} />
+                      </span>
+                    )}
+                  </div>
 
                   <div className={styles.content}>
                     <div className={styles.badgesRow}>
