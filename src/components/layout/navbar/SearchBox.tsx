@@ -11,12 +11,17 @@ type SearchBoxProps = {
   locale: SiteLocale;
 };
 
+const searchTriggerLabel: Record<SiteLocale, string> = {
+  en: "Search",
+  ur: "تلاش",
+  ar: "بحث",
+};
+
 export function SearchBox({ locale }: SearchBoxProps) {
   const { query, setQuery, results } = useSiteSearch();
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const hoverTimerRef = useRef<number | null>(null);
   const content = getLocaleContent(locale);
 
   useEffect(() => {
@@ -29,9 +34,10 @@ export function SearchBox({ locale }: SearchBoxProps) {
     function handleShortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        const input = wrapperRef.current?.querySelector("input");
-        input?.focus();
         setIsOpen(true);
+        window.setTimeout(() => inputRef.current?.focus(), 20);
+      } else if (event.key === "Escape") {
+        setIsOpen(false);
       }
     }
 
@@ -41,33 +47,13 @@ export function SearchBox({ locale }: SearchBoxProps) {
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleShortcut);
-      if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
     };
   }, []);
-
-  function handleMouseEnter() {
-    if (hoverTimerRef.current) {
-      window.clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
-    }
-    setIsOpen(true);
-  }
-
-  function handleMouseLeave() {
-    if (document.activeElement === inputRef.current && query.trim()) return;
-    hoverTimerRef.current = window.setTimeout(() => {
-      if (document.activeElement !== inputRef.current) {
-        setIsOpen(false);
-      }
-    }, 180);
-  }
 
   return (
     <div
       className={`${styles.wrapper} ${isOpen ? styles.open : ""}`}
       ref={wrapperRef}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
     >
       <button
         type="button"
@@ -86,6 +72,9 @@ export function SearchBox({ locale }: SearchBoxProps) {
         }}
       >
         <Search size={17} aria-hidden="true" />
+        {!isOpen ? (
+          <span className={styles.triggerLabel}>{searchTriggerLabel[locale]}</span>
+        ) : null}
       </button>
 
       {isOpen ? (
