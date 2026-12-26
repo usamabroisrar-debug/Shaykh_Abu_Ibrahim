@@ -4,7 +4,7 @@ import {
   resendAdminOtpChallenge,
 } from "@/lib/admin-otp";
 import {
-  checkRateLimit,
+  checkAdminOtpRateLimit,
   getClientIp,
   hashClientIdentifier,
   logSecurityEvent,
@@ -25,11 +25,13 @@ export async function POST(req: NextRequest) {
 
   const ipHash = hashClientIdentifier(getClientIp(req.headers));
   const tokenHashKey = hashClientIdentifier(pendingToken);
-  const rateCheck = await checkRateLimit(
-    `admin-otp-resend:${ipHash}:${tokenHashKey}`,
-    5,
-    10 * 60 * 1000
-  );
+  const rateCheck = await checkAdminOtpRateLimit({
+    scope: "resend",
+    ipHash,
+    accountKey: tokenHashKey,
+    limit: 5,
+    windowMs: 10 * 60 * 1000,
+  });
 
   if (!rateCheck.allowed) {
     logSecurityEvent({

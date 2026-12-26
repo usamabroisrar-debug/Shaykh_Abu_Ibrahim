@@ -7,7 +7,7 @@ import {
 } from "@/lib/admin-otp";
 import { loginSchema } from "@/schemas/auth.schema";
 import {
-  checkRateLimit,
+  checkAdminOtpRateLimit,
   getClientIp,
   hashClientIdentifier,
   logSecurityEvent,
@@ -40,7 +40,13 @@ export async function POST(req: NextRequest) {
   const password = parsed.data.password;
   const ipHash = hashClientIdentifier(getClientIp(req.headers));
 
-  const rateCheck = await checkRateLimit(`admin-otp-init:${ipHash}:${email}`, 10, 15 * 60 * 1000);
+  const rateCheck = await checkAdminOtpRateLimit({
+    scope: "init",
+    ipHash,
+    accountKey: hashClientIdentifier(email),
+    limit: 10,
+    windowMs: 15 * 60 * 1000,
+  });
   if (!rateCheck.allowed) {
     logSecurityEvent({
       action: "admin.login_attempt",

@@ -5,7 +5,7 @@ import {
   verifyAdminOtpChallenge,
 } from "@/lib/admin-otp";
 import {
-  checkRateLimit,
+  checkAdminOtpRateLimit,
   getClientIp,
   hashClientIdentifier,
   logSecurityEvent,
@@ -30,11 +30,13 @@ export async function POST(req: NextRequest) {
 
   const ipHash = hashClientIdentifier(getClientIp(req.headers));
   const tokenHashKey = hashClientIdentifier(pendingToken);
-  const rateCheck = await checkRateLimit(
-    `admin-otp-verify:${ipHash}:${tokenHashKey}`,
-    12,
-    10 * 60 * 1000
-  );
+  const rateCheck = await checkAdminOtpRateLimit({
+    scope: "verify",
+    ipHash,
+    accountKey: tokenHashKey,
+    limit: 12,
+    windowMs: 10 * 60 * 1000,
+  });
 
   if (!rateCheck.allowed) {
     logSecurityEvent({

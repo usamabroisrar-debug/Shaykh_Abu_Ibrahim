@@ -109,13 +109,20 @@ function checkInMemoryRateLimit(key: string, limit: number, windowMs: number) {
 export async function checkRateLimit(
   key: string,
   limit: number,
-  windowMs: number
+  windowMs: number,
+  options?: {
+    failClosedInProduction?: boolean;
+    requireDistributed?: boolean;
+  }
 ): Promise<{
   allowed: boolean;
   remaining: number;
   retryAfterSeconds: number;
-  provider: "upstash" | "memory";
+  provider: "upstash" | "memory" | "unavailable";
 }> {
+  const mustFailClosed =
+    Boolean(options?.requireDistributed) ||
+    (Boolean(options?.failClosedInProduction) && process.env.NODE_ENV === "production");
   const limiter = getUpstashLimiter(limit, windowMs);
 
   if (limiter) {
@@ -137,6 +144,19 @@ export async function checkRateLimit(
         provider: "upstash",
       };
     } catch {
+      if (mustFailClosed) {
+        logSecurityEvent({
+          action: "rate_limit.unavailable",
+          outcome: "DENIED",
+          detail: "redis_unavailable_fail_closed",
+        });
+        return {
+          allowed: false,
+          remaining: 0,
+          retryAfterSeconds: 60,
+          provider: "unavailable",
+        };
+      }
       console.warn(
         JSON.stringify({
           ts: new Date().toISOString(),
@@ -147,9 +167,49 @@ export async function checkRateLimit(
         })
       );
     }
+  } else if (mustFailClosed) {
+    logSecurityEvent({
+      action: "rate_limit.unavailable",
+      outcome: "DENIED",
+      detail: "redis_not_configured_fail_closed",
+    });
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 60,
+      provider: "unavailable",
+    };
   }
 
   return checkInMemoryRateLimit(key, limit, windowMs);
+}
+
+export async function checkAdminOtpRateLimit(input: {
+  scope: "init" | "verify" | "resend" | "exchange";
+  ipHash: string;
+  accountKey: string;
+  limit: number;
+  windowMs: number;
+}) {
+  const [accountCheck, ipCheck] = await Promise.all([
+    checkRateLimit(`admin-otp:${input.scope}:acct:${input.accountKey}`, input.limit, input.windowMs, {
+      failClosedInProduction: true,
+    }),
+    checkRateLimit(`admin-otp:${input.scope}:ip:${input.ipHash}`, input.limit, input.windowMs, {
+      failClosedInProduction: true,
+    }),
+  ]);
+
+  const allowed = accountCheck.allowed && ipCheck.allowed;
+  return {
+    allowed,
+    remaining: Math.min(accountCheck.remaining, ipCheck.remaining),
+    retryAfterSeconds: Math.max(accountCheck.retryAfterSeconds, ipCheck.retryAfterSeconds),
+    provider:
+      accountCheck.provider === "unavailable" || ipCheck.provider === "unavailable"
+        ? ("unavailable" as const)
+        : accountCheck.provider,
+  };
 }
 
 export function resetRateLimitStoreForTests() {

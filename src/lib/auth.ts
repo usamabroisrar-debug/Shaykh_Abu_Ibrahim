@@ -7,6 +7,7 @@ import {
   requiresAdminOtp,
 } from "@/lib/admin-otp";
 import {
+  checkAdminOtpRateLimit,
   checkRateLimit,
   getClientIp,
   hashClientIdentifier,
@@ -82,11 +83,13 @@ export const authOptions: NextAuthOptions = {
 
         if (rawExchange && rawEmail) {
           const clientHash = hashClientIdentifier(getClientIp(req?.headers));
-          const rateCheck = await checkRateLimit(
-            `otp-exchange:${clientHash}:${rawEmail}`,
-            10,
-            15 * 60 * 1000
-          );
+          const rateCheck = await checkAdminOtpRateLimit({
+            scope: "exchange",
+            ipHash: clientHash,
+            accountKey: hashClientIdentifier(rawEmail),
+            limit: 10,
+            windowMs: 15 * 60 * 1000,
+          });
           if (!rateCheck.allowed) {
             logSecurityEvent({
               action: "admin.otp_session",

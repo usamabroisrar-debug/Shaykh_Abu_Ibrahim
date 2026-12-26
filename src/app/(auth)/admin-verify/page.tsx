@@ -1,8 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AuthShell } from "@/components/auth/AuthShell";
-import { AdminOtpForm } from "@/components/auth/AdminOtpForm";
-import styles from "@/components/auth/AuthForms.module.css";
+import { LiquidGlassVault } from "@/components/auth/vault/LiquidGlassVault";
 import {
   ADMIN_OTP_PENDING_COOKIE,
   getPendingAdminOtpStatus,
@@ -41,35 +39,14 @@ export default async function AdminVerifyPage({
 
   const locale = getLocaleFromCookies(cookieStore);
 
-  const pageCopy = {
-    en: {
-      title: "Two-Factor Email Verification",
-      description:
-        "Enter the 6-digit one-time verification code sent to your registered administrator email address.",
-    },
-    ur: {
-      title: "ای میل تصدیق (2FA)",
-      description:
-        "اپنے رجسٹرڈ ایڈمن ای میل ایڈریس پر بھیجا گیا 6 ہندسوں کا تصدیقی کوڈ درج کریں۔",
-    },
-    ar: {
-      title: "التحقق الثنائي عبر البريد",
-      description:
-        "أدخل رمز التحقق المكون من 6 أرقام المرسل إلى بريد المسؤول المسجل.",
-    },
-  }[locale];
-
   return (
-    <AuthShell locale={locale} mode="centered">
-      <h1 className={styles.title}>{pageCopy.title}</h1>
-      <p className={styles.description}>{pageCopy.description}</p>
-      <AdminOtpForm
-        locale={locale}
-        nextPath={safeNext}
-        initialMaskedEmail={status.maskedEmail}
-        initialExpiresAt={status.expiresAt}
-        initialResendAvailableAt={status.resendAvailableAt}
-      />
-    </AuthShell>
+    <LiquidGlassVault
+      mode="live"
+      locale={locale}
+      nextPath={safeNext}
+      initialMaskedEmail={status.maskedEmail}
+      initialExpiresAt={status.expiresAt}
+      initialResendAvailableAt={status.resendAvailableAt}
+    />
   );
 }
