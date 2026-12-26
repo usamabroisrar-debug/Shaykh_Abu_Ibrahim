@@ -49,7 +49,7 @@ const copyByLocale = {
     demoEyebrow: "DEMO MODE • ISOLATED PREVIEW",
     title: "Two-Factor Verification",
     subtitle: "Enter the 6-digit one-time code sent to your administrator mailbox.",
-    demoSubtitle: "Visual simulation only. Code 123456 unlocks; any other code triggers error recovery.",
+    demoSubtitle: "Visual simulation only. Code 123456 unlocks; any other code triggers error state.",
     sentTo: "Sent to",
     expiresIn: "Expires",
     expired: "Expired",
@@ -62,10 +62,10 @@ const copyByLocale = {
     resentMsg: "A new verification code has been sent.",
     incomplete: "Please enter all 6 digits of your verification code.",
     networkError: "Unable to verify right now. Please try again.",
-    demoBadOtp: "Demo: Invalid code. Try 123456 for success animation.",
+    demoBadOtp: "Demo: Invalid code. Try 123456 for success state.",
     accessGranted: "ACCESS GRANTED",
-    accessSub: "Administrator identity verified",
-    demoGrantedSub: "Demo simulation complete (no session created)",
+    accessSub: "Admin identity verified successfully.",
+    demoGrantedSub: "Demo simulation complete (no session created).",
     backToLogin: "Back to Sign In",
     backToAcademy: "Back to Academy",
     autoPlay: "Auto-Play Demo",
@@ -91,7 +91,7 @@ const copyByLocale = {
     networkError: "تصدیق مکمل نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
     demoBadOtp: "ڈیمو: غلط کوڈ۔ کامیاب اینیمیشن کے لیے 123456 درج کریں۔",
     accessGranted: "ACCESS GRANTED",
-    accessSub: "ایڈمن تصدیق مکمل ہو گئی",
+    accessSub: "Admin identity verified successfully.",
     demoGrantedSub: "ڈیمو اینیمیشن مکمل (کوئی سیشن نہیں بنایا گیا)",
     backToLogin: "واپس لاگ اِن",
     backToAcademy: "اکیڈمی پر واپس",
@@ -118,7 +118,7 @@ const copyByLocale = {
     networkError: "تعذر التحقق الآن. حاول مرة أخرى.",
     demoBadOtp: "عرض: رمز غير صالح. جرب 123456 لعرض النجاح.",
     accessGranted: "ACCESS GRANTED",
-    accessSub: "تم التحقق من هوية المسؤول",
+    accessSub: "Admin identity verified successfully.",
     demoGrantedSub: "اكتمل العرض التجريبي (لم يتم إنشاء جلسة)",
     backToLogin: "العودة لتسجيل الدخول",
     backToAcademy: "العودة للأكاديمية",
@@ -156,24 +156,23 @@ export function LiquidGlassVault({
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const ambientRef = useRef<HTMLDivElement | null>(null);
+  const mintAmbientRef = useRef<HTMLDivElement | null>(null);
   const slabRef = useRef<HTMLDivElement | null>(null);
-  const beamRef = useRef<HTMLDivElement | null>(null);
+  const panelBodyRef = useRef<HTMLDivElement | null>(null);
+  const otpGridRef = useRef<HTMLDivElement | null>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const rippleRefs = useRef<Array<HTMLSpanElement | null>>([]);
-  const orbitDropsRef = useRef<Array<HTMLSpanElement | null>>([]);
-  const centerOrbRef = useRef<HTMLDivElement | null>(null);
-  const shockwaveRef = useRef<HTMLDivElement | null>(null);
-  const particlesRef = useRef<Array<HTMLSpanElement | null>>([]);
-  const shieldRef = useRef<HTMLDivElement | null>(null);
+  const glyphRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const highlightRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const statusBannerRef = useRef<HTMLDivElement | null>(null);
+  const successOverlayRef = useRef<HTMLDivElement | null>(null);
+  const shieldPathRef = useRef<SVGPathElement | null>(null);
   const checkPathRef = useRef<SVGPathElement | null>(null);
-  const doorsRef = useRef<HTMLDivElement | null>(null);
-  const doorLeftRef = useRef<HTMLDivElement | null>(null);
-  const doorRightRef = useRef<HTMLDivElement | null>(null);
-  const grantedRef = useRef<HTMLDivElement | null>(null);
 
   const verifyLockRef = useRef(false);
   const activeTlRef = useRef<gsap.core.Timeline | null>(null);
+  const breathingTweenRef = useRef<gsap.core.Tween | null>(null);
   const autoTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -182,64 +181,96 @@ export function LiquidGlassVault({
     syncMotion();
     mq.addEventListener?.("change", syncMotion);
 
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const timer = isDemo ? null : window.setInterval(() => setNowMs(Date.now()), 1000);
     inputRefs.current[0]?.focus();
 
     const ctx = gsap.context(() => {
       if (mq.matches) return;
-      const shards = pageRef.current?.querySelectorAll("[data-vault-shard]");
+
       const reveals = pageRef.current?.querySelectorAll("[data-vault-reveal]");
+      const slots = slotRefs.current.filter(Boolean) as HTMLDivElement[];
       const tl = gsap.timeline();
-      if (shards?.length) {
+
+      if (ambientRef.current) {
         tl.fromTo(
-          shards,
-          { opacity: 0, scale: 0.72, y: 24 },
+          ambientRef.current,
+          { opacity: 0 },
           {
-            opacity: 1,
-            scale: 1,
-            y: 0,
-            duration: VAULT_TIMINGS.intro.shardDuration,
-            stagger: VAULT_TIMINGS.intro.shardStagger,
-            ease: VAULT_TIMINGS.intro.ease,
-          }
+            opacity: 0.9,
+            duration: VAULT_TIMINGS.entrance.ambientDuration,
+            ease: VAULT_TIMINGS.entrance.ease,
+          },
+          0
         );
       }
+
+      if (slabRef.current) {
+        tl.fromTo(
+          slabRef.current,
+          { opacity: 0, y: 16, scale: 0.988 },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            duration: VAULT_TIMINGS.entrance.panelDuration,
+            ease: VAULT_TIMINGS.entrance.ease,
+          },
+          0.04
+        );
+      }
+
       if (reveals?.length) {
         tl.fromTo(
           reveals,
-          { opacity: 0, y: 12 },
+          { opacity: 0, y: 8 },
           {
             opacity: 1,
             y: 0,
-            duration: VAULT_TIMINGS.intro.contentDuration,
-            stagger: VAULT_TIMINGS.intro.contentStagger,
-            ease: VAULT_TIMINGS.intro.ease,
+            duration: VAULT_TIMINGS.entrance.headerDuration,
+            stagger: VAULT_TIMINGS.entrance.headerStagger,
+            ease: VAULT_TIMINGS.entrance.ease,
           },
-          "-=0.4"
+          0.14
+        );
+      }
+
+      if (slots.length) {
+        tl.fromTo(
+          slots,
+          { opacity: 0, y: 8 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: VAULT_TIMINGS.entrance.slotDuration,
+            stagger: VAULT_TIMINGS.entrance.slotStagger,
+            ease: VAULT_TIMINGS.entrance.ease,
+          },
+          0.22
         );
       }
     }, pageRef);
 
     return () => {
       mq.removeEventListener?.("change", syncMotion);
-      window.clearInterval(timer);
+      if (timer) window.clearInterval(timer);
       if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+      breathingTweenRef.current?.kill();
       activeTlRef.current?.kill();
       ctx.revert();
     };
-  }, []);
+  }, [isDemo]);
 
   const remainingExpirySec = Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
   const remainingResendSec = Math.max(0, Math.ceil((resendAtMs - nowMs) / 1000));
   const isExpired = !isDemo && remainingExpirySec <= 0;
 
   function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
-    if (reducedMotion || e.pointerType === "touch" || !pageRef.current || !slabRef.current) return;
+    if (reducedMotion || e.pointerType !== "mouse" || !pageRef.current || !slabRef.current) return;
     const rect = slabRef.current.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    pageRef.current.style.setProperty("--tilt-y", `${(nx * 6).toFixed(2)}deg`);
-    pageRef.current.style.setProperty("--tilt-x", `${(-ny * 6).toFixed(2)}deg`);
+    pageRef.current.style.setProperty("--tilt-y", `${(nx * 2.4).toFixed(2)}deg`);
+    pageRef.current.style.setProperty("--tilt-x", `${(-ny * 2.4).toFixed(2)}deg`);
     pageRef.current.style.setProperty("--spec-x", `${((nx + 0.5) * 100).toFixed(1)}%`);
     pageRef.current.style.setProperty("--spec-y", `${((ny + 0.5) * 100).toFixed(1)}%`);
   }
@@ -250,83 +281,71 @@ export function LiquidGlassVault({
     pageRef.current.style.setProperty("--tilt-y", "0deg");
   }
 
-  function animateDigitDrop(index: number) {
+  function animateDigitEnter(index: number) {
     if (reducedMotion) return;
-    const slot = slotRefs.current[index];
-    const ripple = rippleRefs.current[index];
-    if (slot) {
+    const glyph = glyphRefs.current[index];
+    const highlight = highlightRefs.current[index];
+    if (glyph) {
       gsap.fromTo(
-        slot,
-        { y: -10, scaleY: 1.12, scaleX: 0.92 },
-        { y: 0, scaleY: 1, scaleX: 1, duration: VAULT_TIMINGS.digit.dropDuration, ease: VAULT_TIMINGS.digit.dropEase }
+        glyph,
+        { opacity: 0, scale: 0.84 },
+        {
+          opacity: 1,
+          scale: 1,
+          duration: VAULT_TIMINGS.digit.enterDuration,
+          ease: VAULT_TIMINGS.digit.ease,
+        }
       );
     }
-    if (ripple) {
+    if (highlight) {
       gsap.fromTo(
-        ripple,
-        { opacity: 0.75, scale: 0.88 },
-        { opacity: 0, scale: 1.18, duration: VAULT_TIMINGS.digit.rippleDuration, ease: "power2.out" }
-      );
-    }
-    if (beamRef.current && index < 5) {
-      gsap.fromTo(
-        beamRef.current,
-        { opacity: 0.9, xPercent: index * 116 },
+        highlight,
+        { opacity: 0.34 },
         {
           opacity: 0,
-          xPercent: (index + 1) * 116,
-          duration: VAULT_TIMINGS.digit.beamDuration,
+          duration: VAULT_TIMINGS.digit.highlightDuration,
           ease: "power2.out",
         }
       );
     }
   }
 
-  function startOrbitAnimation() {
-    if (reducedMotion) return;
-    activeTlRef.current?.kill();
-    const drops = orbitDropsRef.current.filter(Boolean) as HTMLSpanElement[];
-    const orb = centerOrbRef.current;
-    const tl = gsap.timeline();
-    drops.forEach((drop, idx) => {
-      const angle = (idx / 6) * Math.PI * 2;
-      tl.fromTo(
-        drop,
-        { opacity: 0, x: Math.cos(angle) * 74, y: Math.sin(angle) * 24, scale: 0.8 },
-        {
-          opacity: 1,
-          x: 0,
-          y: 0,
-          scale: 1,
-          duration: VAULT_TIMINGS.verify.orbitConvergeDuration,
-          ease: "power2.inOut",
-        },
-        0
-      );
-    });
-    if (orb) {
-      tl.set(orb, { background: "radial-gradient(circle at 35% 30%, #e0f2fe, #22d3ee 45%, #8b5cf6)" });
-      tl.to(orb, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, "-=0.2");
-      tl.to(orb, {
-        scale: 1.16,
-        duration: VAULT_TIMINGS.verify.heartbeatDuration,
+  function startVerifyingMotion() {
+    if (reducedMotion || !ambientRef.current) return;
+    breathingTweenRef.current?.kill();
+    breathingTweenRef.current = gsap.fromTo(
+      ambientRef.current,
+      { opacity: 0.75 },
+      {
+        opacity: 1,
+        duration: VAULT_TIMINGS.verify.breathingDuration,
         yoyo: true,
-        repeat: VAULT_TIMINGS.verify.heartbeatRepeat,
+        repeat: -1,
         ease: "sine.inOut",
-      });
+      }
+    );
+  }
+
+  function stopVerifyingMotion() {
+    breathingTweenRef.current?.kill();
+    breathingTweenRef.current = null;
+    if (ambientRef.current) {
+      gsap.to(ambientRef.current, { opacity: 0.9, duration: 0.25, ease: "power2.out" });
     }
-    activeTlRef.current = tl;
   }
 
   function playSuccessSequence(onFinished?: () => void) {
+    stopVerifyingMotion();
     setStatusKind("success");
     setStatusText(isDemo ? copy.demoGrantedSub : copy.accessSub);
 
     if (reducedMotion) {
-      if (shieldRef.current) gsap.set(shieldRef.current, { opacity: 1, scale: 1 });
-      if (grantedRef.current) gsap.set(grantedRef.current, { opacity: 1 });
+      if (mintAmbientRef.current) gsap.set(mintAmbientRef.current, { opacity: 0.9, scale: 1 });
+      if (successOverlayRef.current) gsap.set(successOverlayRef.current, { opacity: 1 });
+      if (shieldPathRef.current) gsap.set(shieldPathRef.current, { strokeDashoffset: 0 });
+      if (checkPathRef.current) gsap.set(checkPathRef.current, { strokeDashoffset: 0 });
       if (onFinished) {
-        autoTimerRef.current = window.setTimeout(onFinished, 600);
+        autoTimerRef.current = window.setTimeout(onFinished, 450);
       }
       return;
     }
@@ -340,52 +359,53 @@ export function LiquidGlassVault({
       },
     });
 
-    const drops = orbitDropsRef.current.filter(Boolean) as HTMLSpanElement[];
-    const particles = particlesRef.current.filter(Boolean) as HTMLSpanElement[];
-    tl.to(drops, { opacity: 0, duration: 0.2 }, 0);
-
-    if (centerOrbRef.current) {
-      tl.to(centerOrbRef.current, {
-        scale: 0.35,
-        duration: VAULT_TIMINGS.success.compressDuration,
-        ease: "power2.in",
-      });
-      tl.set(centerOrbRef.current, { opacity: 0 });
-    }
-
-    if (shockwaveRef.current) {
-      tl.fromTo(
-        shockwaveRef.current,
-        { opacity: 0.9, scale: 0.4 },
-        { opacity: 0, scale: 2.8, duration: VAULT_TIMINGS.success.shockwaveDuration, ease: "power2.out" },
-        "-=0.1"
+    if (panelBodyRef.current) {
+      tl.to(
+        panelBodyRef.current,
+        { opacity: 0.08, duration: 0.18, ease: "power2.out" },
+        0
       );
     }
 
-    particles.forEach((p, idx) => {
-      const angle = (idx / particles.length) * Math.PI * 2;
-      const dist = 54 + (idx % 3) * 18;
+    if (mintAmbientRef.current) {
       tl.fromTo(
-        p,
-        { opacity: 1, x: 0, y: 0, scale: 1, background: "#34d399" },
+        mintAmbientRef.current,
+        { opacity: 0, scale: 0.72 },
         {
-          opacity: 0,
-          x: Math.cos(angle) * dist,
-          y: Math.sin(angle) * dist * 0.65,
-          scale: 0.3,
-          duration: VAULT_TIMINGS.success.particleBurstDuration,
+          opacity: 0.95,
+          scale: 1.08,
+          duration: VAULT_TIMINGS.success.ambientMintDuration,
+          ease: "power2.out",
+        },
+        0
+      );
+    }
+
+    if (successOverlayRef.current) {
+      tl.fromTo(
+        successOverlayRef.current,
+        { opacity: 0, scale: 0.98 },
+        {
+          opacity: 1,
+          scale: 1,
+          duration: VAULT_TIMINGS.success.panelRevealDuration,
           ease: "power3.out",
         },
-        "<"
+        0.05
       );
-    });
+    }
 
-    if (shieldRef.current) {
+    if (shieldPathRef.current) {
+      const shieldLen = shieldPathRef.current.getTotalLength?.() || 68;
       tl.fromTo(
-        shieldRef.current,
-        { opacity: 0, scale: 0.45 },
-        { opacity: 1, scale: 1, duration: VAULT_TIMINGS.success.shieldRevealDuration, ease: "back.out(1.7)" },
-        "-=0.35"
+        shieldPathRef.current,
+        { strokeDasharray: shieldLen, strokeDashoffset: shieldLen },
+        {
+          strokeDashoffset: 0,
+          duration: VAULT_TIMINGS.success.shieldDrawDuration,
+          ease: "power2.out",
+        },
+        0.1
       );
     }
 
@@ -394,93 +414,82 @@ export function LiquidGlassVault({
       tl.fromTo(
         checkPathRef.current,
         { strokeDasharray: len, strokeDashoffset: len },
-        { strokeDashoffset: 0, duration: VAULT_TIMINGS.success.checkDrawDuration, ease: "power2.out" },
-        "-=0.2"
+        {
+          strokeDashoffset: 0,
+          duration: VAULT_TIMINGS.success.checkDrawDuration,
+          ease: "power2.out",
+        },
+        0.26
       );
-    }
-
-    if (doorsRef.current && doorLeftRef.current && doorRightRef.current && grantedRef.current) {
-      tl.set(doorsRef.current, { opacity: 1 });
-      tl.fromTo(doorLeftRef.current, { xPercent: 0 }, { xPercent: -102, duration: VAULT_TIMINGS.success.doorsOpenDuration, ease: "power3.inOut" });
-      tl.fromTo(doorRightRef.current, { xPercent: 0 }, { xPercent: 102, duration: VAULT_TIMINGS.success.doorsOpenDuration, ease: "power3.inOut" }, "<");
-      tl.fromTo(grantedRef.current, { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.45, ease: "power2.out" }, "-=0.55");
     }
 
     activeTlRef.current = tl;
   }
 
-  function playErrorSequence(message: string) {
+  function playErrorSequence(message: string, currentDigits: string[] = digits) {
+    stopVerifyingMotion();
     setStatusKind("error");
     setStatusText(message);
-    setDigits(["", "", "", "", "", ""]);
+
+    const firstEmpty = currentDigits.findIndex((d) => !d);
+    const focusIndex = firstEmpty !== -1 ? firstEmpty : 5;
 
     if (reducedMotion) {
-      inputRefs.current[0]?.focus();
+      inputRefs.current[focusIndex]?.focus();
       return;
     }
 
     activeTlRef.current?.kill();
     const tl = gsap.timeline({
       onComplete: () => {
-        inputRefs.current[0]?.focus();
+        inputRefs.current[focusIndex]?.focus();
       },
     });
-    const particles = particlesRef.current.filter(Boolean) as HTMLSpanElement[];
-    const drops = orbitDropsRef.current.filter(Boolean) as HTMLSpanElement[];
-    tl.to(drops, { opacity: 0, duration: 0.15 }, 0);
 
-    if (centerOrbRef.current) {
-      tl.set(centerOrbRef.current, {
-        background: "radial-gradient(circle at 35% 30%, #ffe4e6, #fb7185 55%, #be123c)",
-      });
-      tl.to(centerOrbRef.current, {
-        scale: 1.25,
-        opacity: 1,
-        duration: VAULT_TIMINGS.error.coralFlashDuration,
-      });
-      tl.to(centerOrbRef.current, { scale: 0.2, opacity: 0, duration: 0.2 });
-    }
-
-    particles.forEach((p, idx) => {
-      const angle = (idx / particles.length) * Math.PI * 2;
+    if (otpGridRef.current) {
       tl.fromTo(
-        p,
-        { opacity: 1, x: 0, y: 0, scale: 1, background: "#fb7185" },
+        otpGridRef.current,
+        { x: 0 },
         {
-          opacity: 0,
-          x: Math.cos(angle) * 65,
-          y: 38 + Math.sin(angle) * 20,
-          scale: 0.25,
-          duration: VAULT_TIMINGS.error.shatterDuration,
+          keyframes: [
+            { x: -5, duration: 0.06 },
+            { x: 5, duration: 0.07 },
+            { x: -3.5, duration: 0.07 },
+            { x: 3.5, duration: 0.07 },
+            { x: 0, duration: 0.09 },
+          ],
           ease: "power2.out",
         },
-        "<"
+        0
       );
-    });
+    }
 
-    const slots = slotRefs.current.filter(Boolean) as HTMLDivElement[];
-    tl.fromTo(
-      slots,
-      { x: -6 },
-      {
-        x: 0,
-        duration: VAULT_TIMINGS.error.slotRecoveryDuration,
-        stagger: 0.03,
-        ease: VAULT_TIMINGS.error.recoveryEase,
-      },
-      "-=0.35"
-    );
+    if (statusBannerRef.current) {
+      tl.fromTo(
+        statusBannerRef.current,
+        { opacity: 0, y: -4 },
+        { opacity: 1, y: 0, duration: VAULT_TIMINGS.error.bannerDuration, ease: "power2.out" },
+        0.04
+      );
+    }
 
     activeTlRef.current = tl;
   }
 
   function resetDemoStage() {
+    stopVerifyingMotion();
     activeTlRef.current?.kill();
-    if (doorsRef.current) gsap.set(doorsRef.current, { opacity: 0 });
-    if (doorLeftRef.current) gsap.set(doorLeftRef.current, { xPercent: 0 });
-    if (doorRightRef.current) gsap.set(doorRightRef.current, { xPercent: 0 });
-    if (grantedRef.current) gsap.set(grantedRef.current, { opacity: 0 });
-    if (shieldRef.current) gsap.set(shieldRef.current, { opacity: 0, scale: 0.5 });
+    if (panelBodyRef.current) gsap.set(panelBodyRef.current, { opacity: 1 });
+    if (mintAmbientRef.current) gsap.set(mintAmbientRef.current, { opacity: 0, scale: 0.72 });
+    if (successOverlayRef.current) gsap.set(successOverlayRef.current, { opacity: 0, scale: 0.98 });
+    if (shieldPathRef.current) {
+      const shieldLen = shieldPathRef.current.getTotalLength?.() || 68;
+      gsap.set(shieldPathRef.current, { strokeDasharray: shieldLen, strokeDashoffset: shieldLen });
+    }
+    if (checkPathRef.current) {
+      const len = checkPathRef.current.getTotalLength?.() || 36;
+      gsap.set(checkPathRef.current, { strokeDasharray: len, strokeDashoffset: len });
+    }
     setStatusKind("idle");
     setStatusText("");
   }
@@ -488,6 +497,10 @@ export function LiquidGlassVault({
   function handleDigitChange(index: number, rawValue: string) {
     if (isVerifying) return;
     if (isDemo && statusKind === "success") resetDemoStage();
+    if (statusKind === "error") {
+      setStatusKind("idle");
+      setStatusText("");
+    }
     const clean = rawValue.replace(/\D/g, "");
     if (!clean) {
       setDigits((prev) => {
@@ -502,7 +515,7 @@ export function LiquidGlassVault({
       const next = [...digits];
       for (let i = 0; i < clean.length && index + i < 6; i += 1) {
         next[index + i] = clean[i];
-        animateDigitDrop(index + i);
+        animateDigitEnter(index + i);
       }
       setDigits(next);
       inputRefs.current[Math.min(5, index + clean.length)]?.focus();
@@ -514,7 +527,7 @@ export function LiquidGlassVault({
       next[index] = clean;
       return next;
     });
-    animateDigitDrop(index);
+    animateDigitEnter(index);
     if (index < 5) {
       inputRefs.current[index + 1]?.focus();
     }
@@ -535,20 +548,25 @@ export function LiquidGlassVault({
     if (!pasted) return;
     event.preventDefault();
     if (isDemo && statusKind === "success") resetDemoStage();
+    if (statusKind === "error") {
+      setStatusKind("idle");
+      setStatusText("");
+    }
     const next = ["", "", "", "", "", ""];
     for (let i = 0; i < pasted.length; i += 1) {
       next[i] = pasted[i];
-      animateDigitDrop(i);
+      animateDigitEnter(i);
     }
     setDigits(next);
     inputRefs.current[Math.min(5, pasted.length - 1)]?.focus();
   }
 
-  async function executeVerification(otpOverride?: string) {
+  async function executeVerification(otpOverride?: string, digitsSnapshot?: string[]) {
     if (isVerifying || verifyLockRef.current) return;
-    const otp = (otpOverride ?? digits.join("")).trim();
+    const currentDigits = digitsSnapshot ?? digits;
+    const otp = (otpOverride ?? currentDigits.join("")).trim();
     if (!/^\d{6}$/.test(otp)) {
-      playErrorSequence(copy.incomplete);
+      playErrorSequence(copy.incomplete, currentDigits);
       return;
     }
 
@@ -556,21 +574,21 @@ export function LiquidGlassVault({
     setIsVerifying(true);
     setStatusKind("info");
     setStatusText(copy.verifying);
-    startOrbitAnimation();
+    startVerifyingMotion();
 
     if (isDemo) {
-      window.setTimeout(() => {
+      autoTimerRef.current = window.setTimeout(() => {
         if (otp === "123456") {
           playSuccessSequence(() => {
             verifyLockRef.current = false;
             setIsVerifying(false);
           });
         } else {
-          playErrorSequence(copy.demoBadOtp);
+          playErrorSequence(copy.demoBadOtp, currentDigits);
           verifyLockRef.current = false;
           setIsVerifying(false);
         }
-      }, 950);
+      }, VAULT_TIMINGS.verify.demoSimulatedMs);
       return;
     }
 
@@ -590,7 +608,7 @@ export function LiquidGlassVault({
       };
 
       if (!res.ok || !data.ok || !data.email || !data.exchangeToken) {
-        playErrorSequence(data.error || copy.networkError);
+        playErrorSequence(data.error || copy.networkError, currentDigits);
         return;
       }
 
@@ -601,7 +619,7 @@ export function LiquidGlassVault({
       });
 
       if (!authResult || authResult.error) {
-        playErrorSequence(copy.networkError);
+        playErrorSequence(copy.networkError, currentDigits);
         return;
       }
 
@@ -611,7 +629,7 @@ export function LiquidGlassVault({
         window.location.assign(destination);
       });
     } catch {
-      playErrorSequence(copy.networkError);
+      playErrorSequence(copy.networkError, currentDigits);
     } finally {
       if (!navigating) {
         verifyLockRef.current = false;
@@ -664,6 +682,7 @@ export function LiquidGlassVault({
     resetDemoStage();
     setDigits(["", "", "", "", "", ""]);
     const sample = "123456";
+    const snapshot = sample.split("");
     let step = 0;
     const typeNext = () => {
       if (step < 6) {
@@ -673,13 +692,13 @@ export function LiquidGlassVault({
           next[idx] = sample[idx];
           return next;
         });
-        animateDigitDrop(idx);
+        animateDigitEnter(idx);
         step += 1;
         autoTimerRef.current = window.setTimeout(typeNext, VAULT_TIMINGS.demo.autoTypeDelayMs);
       } else {
         autoTimerRef.current = window.setTimeout(() => {
-          void executeVerification(sample);
-        }, 250);
+          void executeVerification(sample, snapshot);
+        }, 220);
       }
     };
     typeNext();
@@ -692,24 +711,12 @@ export function LiquidGlassVault({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
-      <div className={styles.auroraCyan} aria-hidden="true" />
-      <div className={styles.auroraViolet} aria-hidden="true" />
+      <div ref={ambientRef} className={styles.ambientStage} aria-hidden="true">
+        <div className={styles.auroraCyan} />
+        <div className={styles.auroraViolet} />
+        <div ref={mintAmbientRef} className={styles.mintAmbient} />
+      </div>
       <div className={styles.filmGrain} aria-hidden="true" />
-
-      <svg className={styles.svgDefs} aria-hidden="true">
-        <defs>
-          <filter id="vault-gooey">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
-            <feColorMatrix
-              in="blur"
-              mode="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"
-              result="goo"
-            />
-            <feComposite in="SourceGraphic" in2="goo" operator="atop" />
-          </filter>
-        </defs>
-      </svg>
 
       <div className={styles.topBar}>
         <Link href="/" className={styles.backLink}>
@@ -747,17 +754,16 @@ export function LiquidGlassVault({
 
       <div className={portraitMode ? styles.portraitMode : styles.portraitStage}>
         <div ref={slabRef} className={styles.slabWrap}>
-          <div className={styles.shardLayer} aria-hidden="true">
-            <span data-vault-shard className={`${styles.shard} ${styles.shardTL}`} />
-            <span data-vault-shard className={`${styles.shard} ${styles.shardTR}`} />
-            <span data-vault-shard className={`${styles.shard} ${styles.shardBL}`} />
-            <span data-vault-shard className={`${styles.shard} ${styles.shardBR}`} />
-          </div>
-
-          <section className={styles.glassSlab} aria-label={copy.title}>
+          <section
+            className={`${styles.glassSlab} ${
+              isVerifying ? styles.glassSlabVerifying : ""
+            } ${statusKind === "success" ? styles.glassSlabSuccess : ""}`}
+            aria-label={copy.title}
+          >
             <div className={styles.specular} aria-hidden="true" />
 
-            <header className={styles.header} data-vault-reveal>
+            <div ref={panelBodyRef}>
+              <header className={styles.header} data-vault-reveal>
               <span className={styles.eyebrow}>
                 <ShieldCheck size={13} aria-hidden="true" />
                 {isDemo ? copy.demoEyebrow : copy.eyebrow}
@@ -782,46 +788,14 @@ export function LiquidGlassVault({
               </span>
             </div>
 
-            <div className={styles.orbStage} aria-hidden="true">
-              <div className={styles.gooCluster}>
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <span
-                    key={i}
-                    ref={(el) => {
-                      orbitDropsRef.current[i] = el;
-                    }}
-                    className={styles.orbitDrop}
-                  />
-                ))}
-                <div ref={centerOrbRef} className={styles.centerOrb} />
-              </div>
-
-              <div ref={shockwaveRef} className={styles.shockwave} />
-
-              <div className={styles.particles}>
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <span
-                    key={i}
-                    ref={(el) => {
-                      particlesRef.current[i] = el;
-                    }}
-                    className={styles.particle}
-                  />
-                ))}
-              </div>
-
-              <div ref={shieldRef} className={styles.shieldWrap}>
-                <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <path ref={checkPathRef} d="M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmit} noValidate data-vault-reveal>
-              <div className={styles.slotsWrap}>
-                <div ref={beamRef} className={styles.beam} aria-hidden="true" />
-                <div className={styles.otpGrid} role="group" aria-label={copy.codeLabel}>
+            <form onSubmit={handleSubmit} noValidate>
+              <div className={`${styles.slotsWrap} ${isVerifying ? styles.slotsDimmed : ""}`}>
+                <div
+                  ref={otpGridRef}
+                  className={styles.otpGrid}
+                  role="group"
+                  aria-label={copy.codeLabel}
+                >
                   {digits.map((digit, index) => (
                     <div
                       key={index}
@@ -841,7 +815,10 @@ export function LiquidGlassVault({
                         maxLength={6}
                         autoComplete={index === 0 ? "one-time-code" : "off"}
                         aria-label={`Digit ${index + 1}`}
-                        className={`${styles.digitInput} ${digit ? styles.digitFilled : ""}`}
+                        aria-invalid={statusKind === "error"}
+                        className={`${styles.digitInput} ${
+                          digit ? styles.digitFilled : ""
+                        } ${statusKind === "error" ? styles.digitError : ""}`}
                         value={digit}
                         onChange={(e) => handleDigitChange(index, e.target.value)}
                         onKeyDown={(e) => handleKeyDown(index, e)}
@@ -850,9 +827,18 @@ export function LiquidGlassVault({
                       />
                       <span
                         ref={(el) => {
-                          rippleRefs.current[index] = el;
+                          glyphRefs.current[index] = el;
                         }}
-                        className={styles.slotRipple}
+                        className={styles.digitGlyph}
+                        aria-hidden="true"
+                      >
+                        {digit}
+                      </span>
+                      <span
+                        ref={(el) => {
+                          highlightRefs.current[index] = el;
+                        }}
+                        className={styles.slotHighlight}
                         aria-hidden="true"
                       />
                     </div>
@@ -860,14 +846,11 @@ export function LiquidGlassVault({
                 </div>
               </div>
 
-              {statusKind !== "idle" && statusText ? (
+              {statusKind !== "idle" && statusKind !== "success" && statusText ? (
                 <div
+                  ref={statusBannerRef}
                   className={`${styles.statusBanner} ${
-                    statusKind === "error"
-                      ? styles.statusError
-                      : statusKind === "success"
-                        ? styles.statusSuccess
-                        : styles.statusInfo
+                    statusKind === "error" ? styles.statusError : styles.statusInfo
                   }`}
                   role={statusKind === "error" ? "alert" : "status"}
                   aria-live={statusKind === "error" ? "assertive" : "polite"}
@@ -881,12 +864,12 @@ export function LiquidGlassVault({
                 </div>
               ) : null}
 
-              <div className={styles.actionsRow}>
+              <div className={styles.actionsRow} data-vault-reveal>
                 {!isDemo ? (
                   <button
                     type="button"
                     className={styles.resendBtn}
-                    disabled={isResending || remainingResendSec > 0}
+                    disabled={isResending || remainingResendSec > 0 || isVerifying}
                     onClick={handleResend}
                   >
                     {isResending
@@ -899,7 +882,11 @@ export function LiquidGlassVault({
                   <button
                     type="button"
                     className={styles.resendBtn}
-                    onClick={resetDemoStage}
+                    onClick={() => {
+                      resetDemoStage();
+                      setDigits(["", "", "", "", "", ""]);
+                      inputRefs.current[0]?.focus();
+                    }}
                     disabled={isVerifying}
                   >
                     Reset Demo
@@ -913,20 +900,62 @@ export function LiquidGlassVault({
 
               <button
                 type="submit"
-                className={styles.verifyBtn}
+                className={`${styles.verifyBtn} ${isVerifying ? styles.verifyBtnLoading : ""}`}
                 disabled={isVerifying || isExpired}
               >
-                {isVerifying ? copy.verifying : copy.verify}
+                {isVerifying ? (
+                  <>
+                    <svg className={styles.btnRing} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle
+                        cx="12"
+                        cy="12"
+                        r="9"
+                        stroke="rgba(94, 234, 212, 0.24)"
+                        strokeWidth="2.5"
+                      />
+                      <path
+                        d="M12 3a9 9 0 0 1 9 9"
+                        stroke="#5eead4"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span>{copy.verifying}</span>
+                  </>
+                ) : (
+                  copy.verify
+                )}
               </button>
             </form>
-
-            <div ref={doorsRef} className={styles.vaultDoors} aria-hidden="true">
-              <div ref={doorLeftRef} className={styles.doorLeft} />
-              <div ref={doorRightRef} className={styles.doorRight} />
             </div>
 
-            <div ref={grantedRef} className={styles.accessGranted} aria-hidden={statusKind !== "success"}>
-              <CheckCircle2 size={36} color="#34d399" aria-hidden="true" />
+            <div
+              ref={successOverlayRef}
+              className={`${styles.successOverlay} ${
+                statusKind === "success" ? styles.successOverlayActive : ""
+              }`}
+              aria-hidden={statusKind !== "success"}
+            >
+              <div className={styles.successRingWrap}>
+                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    ref={shieldPathRef}
+                    d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
+                    stroke="#34d399"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    ref={checkPathRef}
+                    d="M9 12.2l2 2 4-4"
+                    stroke="#34d399"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
               <h2>{copy.accessGranted}</h2>
               <p>{isDemo ? copy.demoGrantedSub : copy.accessSub}</p>
             </div>
