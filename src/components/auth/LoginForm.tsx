@@ -148,14 +148,23 @@ export function LoginForm({ nextPath, locale }: LoginFormProps) {
     let navigating = false;
 
     try {
-      const result = await signIn("credentials", {
-        email: trimmedEmail,
-        password,
-        redirect: false,
+      const initRes = await fetch("/api/admin/otp/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          password,
+        }),
       });
 
-      if (!result || result.error) {
-        setError(copy.invalidCredentials);
+      const initData = (await initRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        requiresOtp?: boolean;
+        error?: string;
+      };
+
+      if (!initRes.ok || !initData.ok) {
+        setError(initData.error || copy.invalidCredentials);
         return;
       }
 
@@ -167,6 +176,26 @@ export function LoginForm({ nextPath, locale }: LoginFormProps) {
         }
       } catch {
         // Ignore storage access errors.
+      }
+
+      if (initData.requiresOtp) {
+        const target = nextPath
+          ? `/admin-verify?next=${encodeURIComponent(nextPath)}`
+          : "/admin-verify";
+        navigating = true;
+        window.location.assign(target);
+        return;
+      }
+
+      const result = await signIn("credentials", {
+        email: trimmedEmail,
+        password,
+        redirect: false,
+      });
+
+      if (!result || result.error) {
+        setError(copy.invalidCredentials);
+        return;
       }
 
       let session = await getSession();

@@ -17,6 +17,7 @@ declare module "next-auth" {
   interface User {
     role: string;
     profileComplete: boolean;
+    otpVerifiedAt?: number;
   }
 }
 
@@ -24,5 +25,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     role?: string;
     profileComplete?: boolean;
+    otpVerifiedAt?: number;
   }
 }

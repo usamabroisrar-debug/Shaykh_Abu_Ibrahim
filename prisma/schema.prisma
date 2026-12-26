@@ -122,6 +122,7 @@ model User {
   contactSubmissions  ContactSubmission[]
   mediaFiles          MediaFile[]
   passwordResetTokens PasswordResetToken[]
+  adminOtpChallenges  AdminOtpChallenge[]
   teachingLiveSessions LiveClassSession[]    @relation("TeacherLiveSessions")
   dailyRemindersCreated DailyReminder[]      @relation("ReminderAuthor")
   reminderBookmarks     DailyReminderBookmark[]
@@ -588,4 +589,27 @@ model DailyReminderBookmark {
 
   @@unique([userId, reminderId])
   @@index([userId])
+}
+
+model AdminOtpChallenge {
+  id                String    @id @default(cuid())
+  userId            String
+  email             String
+  otpHash           String
+  pendingTokenHash  String    @unique
+  exchangeTokenHash String?   @unique
+  expiresAt         DateTime
+  failedAttempts    Int       @default(0)
+  resendCount       Int       @default(0)
+  lastResentAt      DateTime?
+  verifiedAt        DateTime?
+  consumedAt        DateTime?
+  invalidatedAt     DateTime?
+  ipHash            String?
+  createdAt         DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
 }

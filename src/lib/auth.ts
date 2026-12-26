@@ -3,6 +3,10 @@ import { getServerSession, type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { loginSchema } from "@/schemas/auth.schema";
 import {
+  consumeAdminOtpExchangeToken,
+  requiresAdminOtp,
+} from "@/lib/admin-otp";
+import {
   checkRateLimit,
   getClientIp,
   hashClientIdentifier,
@@ -64,8 +68,65 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        otpExchangeToken: { label: "OTP Token", type: "text" },
       },
       async authorize(credentials, req) {
+        const rawExchange =
+          typeof credentials?.otpExchangeToken === "string"
+            ? credentials.otpExchangeToken.trim()
+            : "";
+        const rawEmail =
+          typeof credentials?.email === "string"
+            ? credentials.email.trim().toLowerCase()
+            : "";
+
+        if (rawExchange && rawEmail) {
+          const clientHash = hashClientIdentifier(getClientIp(req?.headers));
+          const rateCheck = await checkRateLimit(
+            `otp-exchange:${clientHash}:${rawEmail}`,
+            10,
+            15 * 60 * 1000
+          );
+          if (!rateCheck.allowed) {
+            logSecurityEvent({
+              action: "admin.otp_session",
+              outcome: "DENIED",
+              detail: "rate_limited",
+            });
+            return null;
+          }
+
+          const verifiedAdmin = await consumeAdminOtpExchangeToken({
+            email: rawEmail,
+            exchangeToken: rawExchange,
+          });
+
+          if (!verifiedAdmin) {
+            logSecurityEvent({
+              action: "admin.otp_session",
+              outcome: "DENIED",
+              detail: "invalid_or_consumed_exchange_token",
+            });
+            return null;
+          }
+
+          logSecurityEvent({
+            action: "admin.otp_session",
+            outcome: "SUCCESS",
+            actorId: verifiedAdmin.id,
+            actorRole: verifiedAdmin.role,
+          });
+
+          return {
+            id: verifiedAdmin.id,
+            email: verifiedAdmin.email,
+            name: verifiedAdmin.name,
+            role: verifiedAdmin.role,
+            profileComplete: isProfileComplete(verifiedAdmin),
+            otpVerifiedAt: Date.now(),
+          };
+        }
+
         const parsed = loginSchema.safeParse(credentials);
 
         if (!parsed.success) {
@@ -111,6 +172,17 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
+        if (requiresAdminOtp(user.role)) {
+          logSecurityEvent({
+            action: "auth.login",
+            outcome: "DENIED",
+            actorId: user.id,
+            actorRole: user.role,
+            detail: "admin_otp_required",
+          });
+          throw new Error("ADMIN_OTP_REQUIRED");
+        }
+
         logSecurityEvent({
           action: "auth.login",
           outcome: "SUCCESS",
@@ -136,7 +208,15 @@ export const authOptions: NextAuthOptions = {
         token.name = user.name;
         token.role = user.role;
         token.profileComplete = user.profileComplete;
+        token.otpVerifiedAt = user.otpVerifiedAt;
         token.invalidated = false;
+      }
+
+      if (requiresAdminOtp(String(token.role || "")) && typeof token.otpVerifiedAt !== "number") {
+        token.invalidated = true;
+        delete token.sub;
+        delete token.role;
+        return token;
       }
 
       if (token.email) {
@@ -166,6 +246,13 @@ export const authOptions: NextAuthOptions = {
           token.role = dbUser.role;
           token.profileComplete = isProfileComplete(dbUser);
           token.invalidated = false;
+
+          if (requiresAdminOtp(dbUser.role) && typeof token.otpVerifiedAt !== "number") {
+            token.invalidated = true;
+            delete token.sub;
+            delete token.role;
+            return token;
+          }
         } catch {
           // Transient DB outage: preserve already-verified token unless previously invalidated.
         }
@@ -207,6 +294,18 @@ export const authOptions: NextAuthOptions = {
       }
 
       return baseUrl;
+    },
+  },
+  events: {
+    async signOut({ token }) {
+      if (token?.role && requiresAdminOtp(String(token.role))) {
+        logSecurityEvent({
+          action: "admin.logout",
+          outcome: "SUCCESS",
+          actorId: typeof token.sub === "string" ? token.sub : undefined,
+          actorRole: String(token.role),
+        });
+      }
     },
   },
 };

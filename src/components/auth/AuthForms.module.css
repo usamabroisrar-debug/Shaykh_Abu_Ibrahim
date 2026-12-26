@@ -421,3 +421,82 @@
     grid-template-columns: 1fr;
   }
 }
+
+.otpMetaCard {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+  color: var(--text-light);
+}
+
+.otpMetaCard strong {
+  color: var(--text);
+  font-size: 0.92rem;
+}
+
+.otpBoxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  direction: ltr;
+}
+
+.otpDigit {
+  width: 100%;
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.otpDigit:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(6, 78, 59, 0.14);
+}
+
+.otpActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  color: var(--text-light);
+}
+
+.otpResendBtn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.otpResendBtn:disabled {
+  color: var(--text-light);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.otpSuccess {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+  color: #065f46;
+  font-size: 0.86rem;
+  font-weight: 600;
+}

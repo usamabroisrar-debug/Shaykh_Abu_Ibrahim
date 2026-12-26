@@ -101,6 +101,15 @@ export async function proxy(request: NextRequest) {
       return applySecurityHeaders(NextResponse.redirect(loginUrl), isLocalHttp);
     }
 
+    if (
+      (token.role === "ADMIN" || token.role === "SUPER_ADMIN") &&
+      typeof token.otpVerifiedAt !== "number"
+    ) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("next", `${pathname}${search}`);
+      return applySecurityHeaders(NextResponse.redirect(loginUrl), isLocalHttp);
+    }
+
     if (!allowedRoles.includes(String(token.role))) {
       return applySecurityHeaders(
         NextResponse.redirect(new URL(getDashboardPath(String(token.role)), request.url)),
