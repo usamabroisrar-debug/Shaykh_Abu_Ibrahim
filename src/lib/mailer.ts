@@ -187,7 +187,7 @@ export async function sendAdminOtpEmail(input: {
   const from =
     process.env.SMTP_FROM?.trim() ||
     `Al-Shaikh Abu Ibrahim Israr Ahmed <${user}>`;
-  const recipient = process.env.ADMIN_SECURITY_EMAIL?.trim() || input.to;
+  const recipient = input.to.trim().toLowerCase();
 
   if (
     /[\r\n]/.test(from) ||
