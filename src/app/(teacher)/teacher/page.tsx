@@ -2,6 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { buildMetadata } from "@/lib/metadata";
+
+export const metadata = buildMetadata({
+  title: "Teacher Dashboard",
+  description: "Restricted faculty portal for Shaykh Abu Ibrahim Islamic Academy.",
+  path: "/teacher",
+  noIndex: true,
+});
 import {
   Award,
   BookOpen,

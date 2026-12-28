@@ -6,8 +6,18 @@ import { type SiteLocale } from "@/lib/locale";
 import { HomePageContent } from "@/app/(public)/page";
 import { AdmissionPageContent } from "@/app/(public)/admission/page";
 import { DisclaimerContent } from "@/app/(public)/disclaimer/page";
+import { InternationalPageContent } from "@/app/(public)/international/page";
 import { PrivacyPolicyContent } from "@/app/(public)/privacy-policy/page";
 import { TermsContent } from "@/app/(public)/terms/page";
+import {
+  resolveLocalizedInlineText,
+  resolveLocalizedRichText,
+} from "@/lib/content-localization";
+import { getPublishedBlogBySlug } from "@/services/blog/blog.service";
+import { getPublicBookBySlug } from "@/services/book/book.service";
+import { getPublicCourseBySlug } from "@/services/course/course.service";
+import { getPublishedReminderBySlug } from "@/services/reminder/daily-reminder.service";
+import { getPublicTeacherBySlug } from "@/services/teacher/teacher.service";
 import { AboutPage } from "@/components/public/about/AboutPage";
 import { BlogDetailPage } from "@/components/public/blog/BlogDetailPage";
 import { BlogPage } from "@/components/public/blog/BlogPage";
@@ -57,18 +67,66 @@ export async function generateMetadata({
     books: { ur: "اسلامی کتب", ar: "الكتب الإسلامية" },
     blog: { ur: "اسلامی مضامین", ar: "المقالات الإسلامية" },
     "daily-reminders": { ur: "روزانہ یاددہانیاں", ar: "التذكيرات اليومية" },
+    international: { ur: "عالمی آن لائن اکیڈمی", ar: "الأكاديمية العالمية عبر الإنترنت" },
     about: { ur: "تعارف اکیڈمی", ar: "من نحن" },
     admission: { ur: "آن لائن داخلہ", ar: "القبول والتسجيل" },
     contact: { ur: "رابطہ", ar: "تواصل معنا" },
   };
-  const sectionKey = slug[0] || "";
-  const sectionTitle = sectionTitles[sectionKey]?.[resolvedLocale];
+  const [sectionKey = "", itemSlug] = slug;
+  let resolvedTitle = sectionTitles[sectionKey]?.[resolvedLocale]
+    ? `${sectionTitles[sectionKey][resolvedLocale]} | ${defaultMeta.brand}`
+    : defaultMeta.brand;
+  let resolvedDescription = defaultMeta.description;
+  let ogType: "website" | "article" = "website";
+
+  if (slug.length === 2 && itemSlug) {
+    if (sectionKey === "courses") {
+      const course = await getPublicCourseBySlug(itemSlug);
+      if (course) {
+        resolvedTitle = resolveLocalizedInlineText(course.title, resolvedLocale) || course.seo.title;
+        resolvedDescription =
+          resolveLocalizedRichText(course.rawDescription || course.description, resolvedLocale) ||
+          course.seo.description;
+      }
+    } else if (sectionKey === "blog") {
+      const post = await getPublishedBlogBySlug(itemSlug);
+      if (post) {
+        resolvedTitle = resolveLocalizedInlineText(post.title, resolvedLocale);
+        resolvedDescription = resolveLocalizedRichText(post.excerpt, resolvedLocale) || defaultMeta.description;
+        ogType = "article";
+      }
+    } else if (sectionKey === "teachers") {
+      const teacher = await getPublicTeacherBySlug(itemSlug);
+      if (teacher) {
+        resolvedTitle = `${teacher.name} | ${teacher.designation}`;
+        resolvedDescription = teacher.summary;
+      }
+    } else if (sectionKey === "books") {
+      const book = await getPublicBookBySlug(itemSlug);
+      if (book) {
+        resolvedTitle = resolveLocalizedInlineText(book.title, resolvedLocale);
+        resolvedDescription =
+          resolveLocalizedRichText(book.summary, resolvedLocale) || defaultMeta.description;
+      }
+    } else if (sectionKey === "daily-reminders") {
+      const data = await getPublishedReminderBySlug(itemSlug);
+      if (data?.reminder) {
+        resolvedTitle = resolveLocalizedInlineText(data.reminder.title, resolvedLocale);
+        resolvedDescription =
+          resolveLocalizedRichText(
+            data.reminder.shortDescription || data.reminder.englishTranslation || "",
+            resolvedLocale
+          ) || defaultMeta.description;
+      }
+    }
+  }
 
   return buildMetadata({
-    title: sectionTitle ? `${sectionTitle} | ${defaultMeta.brand}` : defaultMeta.brand,
-    description: defaultMeta.description,
+    title: resolvedTitle,
+    description: resolvedDescription,
     path: canonicalPath,
     locale: resolvedLocale,
+    type: ogType,
     languages: {
       en: `${siteConfig.url}${subPath || "/"}`,
       ur: `${siteConfig.url}/locale/ur${subPath}`,
@@ -117,6 +175,9 @@ export default async function LocalizedPublicRoute({
         break;
       case "admission":
         content = <AdmissionPageContent locale={resolvedLocale} />;
+        break;
+      case "international":
+        content = <InternationalPageContent locale={resolvedLocale} />;
         break;
       case "contact":
         content = <ContactPage locale={resolvedLocale} />;

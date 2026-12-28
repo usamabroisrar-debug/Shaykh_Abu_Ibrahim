@@ -8,6 +8,7 @@ export const metadata = buildMetadata({
   description:
     "Isolated visual demonstration of the Liquid Glass Vault 2FA verification UI.",
   path: "/admin-verify/demo",
+  noIndex: true,
 });
 
 export default async function AdminVerifyDemoPage() {

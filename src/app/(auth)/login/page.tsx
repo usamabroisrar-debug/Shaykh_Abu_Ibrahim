@@ -13,6 +13,7 @@ export const metadata = buildMetadata({
   description:
     "Sign in to your Shaykh Abu Ibrahim Islamic Academy account to continue your learning journey.",
   path: "/login",
+  noIndex: true,
 });
 
 const allowedNextPrefixes = [

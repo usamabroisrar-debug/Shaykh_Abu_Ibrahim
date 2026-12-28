@@ -157,9 +157,7 @@ export async function CourseDetailPage({ slug, locale = "en" }: CourseDetailPage
                 {course.lessons} {locale === "ur" ? "اسباق" : locale === "ar" ? "دروس" : "lessons"}
               </span>
               <span>{course.language.split(/[^A-Za-z]+/).filter(Boolean).join(" / ")}</span>
-              <span>
-                {course.rating} {locale === "ur" ? "ریٹنگ" : locale === "ar" ? "تقييم" : "rating"}
-              </span>
+              <span>{course.level}</span>
             </div>
             <div className={styles.actions}>
               <EnrollmentButton
@@ -242,6 +240,79 @@ export async function CourseDetailPage({ slug, locale = "en" }: CourseDetailPage
                   {resolveLocalizedRichText(item, locale) || item}
                 </div>
               ))}
+            </div>
+          </div>
+        </Container>
+      </Section>
+
+      <Section variant="white">
+        <Container>
+          <SectionTitle
+            eyebrow={locale === "ur" ? "سوالات" : locale === "ar" ? "الأسئلة الشائعة" : "Course FAQs"}
+            title={
+              locale === "ur"
+                ? "اس کورس کے بارے میں عام سوالات"
+                : locale === "ar"
+                  ? "أسئلة شائعة حول هذه الدورة"
+                  : "Frequently asked questions about this course"
+            }
+            description={
+              locale === "ur"
+                ? "کلاسز، شیڈول، اور داخلے کے حوالے سے اہم معلومات۔"
+                : locale === "ar"
+                  ? "معلومات واضحة حول الحصص المباشرة والجدولة والتسجيل."
+                  : "Helpful details on live class format, timezone scheduling, and enrollment."
+            }
+            align="left"
+          />
+          <div className={styles.listGrid}>
+            <div className={styles.listItem}>
+              <strong>
+                {locale === "ur"
+                  ? "کیا کلاسز لائیو ہوتی ہیں؟"
+                  : locale === "ar"
+                    ? "هل الدروس مباشرة؟"
+                    : "Are classes taught live with a teacher?"}
+              </strong>
+              <p style={{ margin: "6px 0 0", color: "var(--color-text-muted)" }}>
+                {locale === "ur"
+                  ? "جی ہاں، تمام کورسز استاد کی براہ راست رہنمائی میں لائیو پڑھائے جاتے ہیں۔"
+                  : locale === "ar"
+                    ? "نعم، تُقدَّم جميع الحصص مباشرة مع متابعة المعلم وتصحيح التلاوة."
+                    : "Yes, sessions are conducted live with direct teacher guidance and recitation feedback."}
+              </p>
+            </div>
+            <div className={styles.listItem}>
+              <strong>
+                {locale === "ur"
+                  ? "کیا میرے ملک کے وقت کے مطابق شیڈول مل سکتا ہے؟"
+                  : locale === "ar"
+                    ? "هل تتوفر مواعيد حسب منطقتي الزمنية؟"
+                    : "Can I schedule around my local timezone?"}
+              </strong>
+              <p style={{ margin: "6px 0 0", color: "var(--color-text-muted)" }}>
+                {locale === "ur"
+                  ? "جی ہاں، پاکستان، امریکہ، برطانیہ، کینیڈا، آسٹریلیا اور خلیجی ممالک کے لیے اوقات دستیاب ہیں۔"
+                  : locale === "ar"
+                    ? "نعم، تتوفر مواعيد لباكستان والخليج وأوروبا وأمريكا وأستراليا."
+                    : "Yes, flexible slots are coordinated for Pakistan, USA, UK, Canada, Australia, and GCC timezones."}
+              </p>
+            </div>
+            <div className={styles.listItem}>
+              <strong>
+                {locale === "ur"
+                  ? "داخلے سے پہلے رہنمائی کیسے حاصل کریں؟"
+                  : locale === "ar"
+                    ? "كيف أبدأ قبل التسجيل الكامل؟"
+                    : "How do I get placement guidance before enrolling?"}
+              </strong>
+              <p style={{ margin: "6px 0 0", color: "var(--color-text-muted)" }}>
+                {locale === "ur"
+                  ? "آپ آن لائن داخلہ فارم یا عالمی ٹائم زون صفحہ کے ذریعے رہنمائی حاصل کر سکتے ہیں۔"
+                  : locale === "ar"
+                    ? "يمكنك التقديم عبر صفحة القبول أو مراجعة أوقات المناطق الزمنية."
+                    : "Submit an inquiry on the Admission page or review timezone availability on Global Timezones."}
+              </p>
             </div>
           </div>
         </Container>

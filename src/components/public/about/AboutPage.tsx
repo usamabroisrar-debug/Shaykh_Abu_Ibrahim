@@ -1,6 +1,7 @@
 import { Award, BookOpenText, Globe2, HeartHandshake } from "lucide-react";
 import { Card, Container, Section, SectionTitle } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
+import { siteConfig } from "@/config/site";
 import type { SiteLocale } from "@/lib/locale";
 import styles from "./AboutPage.module.css";
 
@@ -89,8 +90,47 @@ export async function AboutPage({ locale = "en" }: { locale?: SiteLocale }) {
     },
   }[locale];
 
+  const founderJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: "Shaykh Abu Ibrahim",
+    alternateName: "Al-Shaikh Abu Ibrahim Israr Ahmed",
+    url: `${siteConfig.url}/about`,
+    knowsLanguage: ["en", "ur", "ar"],
+    worksFor: {
+      "@type": "EducationalOrganization",
+      name: siteConfig.name,
+      url: siteConfig.url,
+    },
+    sameAs: Object.values(siteConfig.socials),
+  };
+  const webPageJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: copy.heroEyebrow,
+    url: `${siteConfig.url}${locale === "en" ? "" : `/locale/${locale}`}/about`,
+    inLanguage: locale,
+    mainEntity: founderJsonLd,
+  };
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteConfig.url },
+      { "@type": "ListItem", position: 2, name: "About", item: `${siteConfig.url}/about` },
+    ],
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <PageHero
         eyebrow={copy.heroEyebrow}
         title={copy.heroTitle}

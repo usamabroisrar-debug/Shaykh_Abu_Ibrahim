@@ -17,6 +17,7 @@ export async function generateMetadata(
     description:
       "Verify a Shaykh Abu Ibrahim certificate using its unique verification identifier.",
     path: `/certificates/${verificationId}`,
+    noIndex: true,
   });
 }
 

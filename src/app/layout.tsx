@@ -14,7 +14,7 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   title: {
-    default: "Shaykh Abu Ibrahim | Premium Islamic Learning Platform",
+    default: "Online Quran Academy | Learn Quran, Tajweed, Hadith & Fiqh",
     template: "%s | Shaykh Abu Ibrahim",
   },
   metadataBase: new URL(siteConfig.url),
@@ -34,6 +34,12 @@ export const metadata: Metadata = {
   },
   alternates: {
     canonical: "/",
+    languages: {
+      en: siteConfig.url,
+      ur: `${siteConfig.url}/locale/ur`,
+      ar: `${siteConfig.url}/locale/ar`,
+      "x-default": siteConfig.url,
+    },
     types: {
       "application/rdf+xml": "/ontology.owl",
     },
@@ -76,9 +82,11 @@ export const metadata: Metadata = {
 const clientPreferenceSyncScript = `
 (function(){
   try {
+    var p = window.location.pathname || "";
+    var pm = p.match(/^\\/locale\\/(ur|ar)(?=\\/|$)/);
     var c = document.cookie || "";
     var lm = c.match(/(?:^|;\\s*)site_locale=(en|ur|ar)(?:;|$)/);
-    var loc = lm ? lm[1] : "en";
+    var loc = pm ? pm[1] : (lm ? lm[1] : "en");
     document.documentElement.lang = loc;
     document.documentElement.dir = (loc === "ur" || loc === "ar") ? "rtl" : "ltr";
     if (document.body) {

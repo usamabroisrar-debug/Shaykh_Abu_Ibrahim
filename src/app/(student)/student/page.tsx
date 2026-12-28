@@ -2,6 +2,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { buildMetadata } from "@/lib/metadata";
+
+export const metadata = buildMetadata({
+  title: "Student Dashboard",
+  description: "Restricted student learning portal for Shaykh Abu Ibrahim Islamic Academy.",
+  path: "/student",
+  noIndex: true,
+});
 import {
   Award,
   Bell,

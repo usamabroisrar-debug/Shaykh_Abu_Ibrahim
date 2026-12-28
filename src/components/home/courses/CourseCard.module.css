@@ -35,9 +35,12 @@
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  visibility: hidden;
   background: linear-gradient(135deg, rgba(5, 150, 105, 0.08), transparent 45%);
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
 .card:hover {
@@ -48,6 +51,7 @@
 
 .card:hover::before {
   opacity: 1;
+  visibility: visible;
 }
 
 .topRow {
@@ -79,7 +83,11 @@
 
 .popular {
   background: rgba(212, 175, 55, 0.16);
-  color: var(--gold-dark);
+  color: #634b07;
+}
+
+:global(html[data-theme="dark"]) .popular {
+  color: var(--gold-light);
 }
 
 .title {

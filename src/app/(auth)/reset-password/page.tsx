@@ -10,6 +10,7 @@ export const metadata = buildMetadata({
   description:
     "Set a new password for your Shaykh Abu Ibrahim academy account and return to your dashboard.",
   path: "/reset-password",
+  noIndex: true,
 });
 
 export default async function ResetPasswordPage({

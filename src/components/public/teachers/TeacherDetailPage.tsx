@@ -73,16 +73,21 @@ export async function TeacherDetailPage({ slug, locale = "en" }: TeacherDetailPa
 
   const personJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Person",
-    name: teacher.name,
-    jobTitle: teacher.designation,
-    description: teacher.summary,
-    url: `${siteConfig.url}/teachers/${teacher.slug}`,
-    knowsLanguage: teacher.languages,
-    worksFor: {
-      "@type": "EducationalOrganization",
-      name: siteConfig.name,
-      url: siteConfig.url,
+    "@type": "ProfilePage",
+    url: `${siteConfig.url}${locale === "en" ? "" : `/locale/${locale}`}/teachers/${teacher.slug}`,
+    inLanguage: locale,
+    mainEntity: {
+      "@type": "Person",
+      name: teacher.name,
+      jobTitle: teacher.designation,
+      description: teacher.summary,
+      url: `${siteConfig.url}/teachers/${teacher.slug}`,
+      knowsLanguage: teacher.languages,
+      worksFor: {
+        "@type": "EducationalOrganization",
+        name: siteConfig.name,
+        url: siteConfig.url,
+      },
     },
   };
   const breadcrumbJsonLd = {

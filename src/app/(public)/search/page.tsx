@@ -6,6 +6,8 @@ export const metadata = buildMetadata({
   description:
     "Use academy search to quickly find courses, teachers, books, blog articles, and important student resources across the platform.",
   path: "/search",
+  noIndex: true,
+  follow: true,
 });
 
 export default async function SearchRoute({

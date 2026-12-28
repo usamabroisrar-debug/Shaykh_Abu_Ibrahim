@@ -55,18 +55,6 @@ const copy = {
 
 export async function FAQ({ locale = "en" }: { locale?: SiteLocale }) {
   const content = copy[locale];
-  const faqJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: content.items.map(([question, answer]) => ({
-      "@type": "Question",
-      name: question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: answer,
-      },
-    })),
-  };
 
   return (
     <Section variant="white" className={styles.section}>
@@ -95,10 +83,6 @@ export async function FAQ({ locale = "en" }: { locale?: SiteLocale }) {
             ))}
           </div>
         </div>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-        />
       </Container>
     </Section>
   );

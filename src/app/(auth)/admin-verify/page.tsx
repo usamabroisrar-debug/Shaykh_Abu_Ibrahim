@@ -15,6 +15,7 @@ export const metadata = buildMetadata({
   description:
     "Two-factor email verification for Shaykh Abu Ibrahim Islamic Academy administrators.",
   path: "/admin-verify",
+  noIndex: true,
 });
 
 export default async function AdminVerifyPage({

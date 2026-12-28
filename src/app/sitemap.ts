@@ -6,6 +6,8 @@ import { getPublicCourses } from "@/services/course/course.service";
 import { getAllPublishedReminderSlugs } from "@/services/reminder/daily-reminder.service";
 import { getPublicTeachers } from "@/services/teacher/teacher.service";
 
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [courses, books, blogs, teachers, reminders] = await Promise.all([
     getPublicCourses(),
@@ -47,6 +49,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.75,
     },
     {
+      url: `${siteConfig.url}/daily-reminders`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.85,
+    },
+    {
+      url: `${siteConfig.url}/international`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       url: `${siteConfig.url}/blog`,
       lastModified: new Date(),
       changeFrequency: "weekly",
@@ -63,12 +77,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.75,
-    },
-    {
-      url: `${siteConfig.url}/search`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.45,
     },
     {
       url: `${siteConfig.url}/privacy-policy`,

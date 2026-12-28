@@ -1,11 +1,15 @@
 import { redirect } from "next/navigation";
 import { LiveClassRoom } from "@/components/lms/LiveClassRoom";
 import { auth, getDashboardPath } from "@/lib/auth";
+import { buildMetadata } from "@/lib/metadata";
 import { authorizeLiveClassJoin } from "@/services/live-class/live-class.service";
 
-export const metadata = {
+export const metadata = buildMetadata({
   title: "Live Classroom",
-};
+  description: "Restricted live classroom session.",
+  path: "/live-class",
+  noIndex: true,
+});
 
 export default async function LiveClassPage({
   params,

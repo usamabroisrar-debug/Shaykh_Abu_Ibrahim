@@ -12,6 +12,7 @@ export const metadata = buildMetadata({
   description:
     "Create a student or teacher account at Shaykh Abu Ibrahim Islamic Academy for courses, teaching applications, and learning progress.",
   path: "/register",
+  noIndex: true,
 });
 
 export default async function RegisterPage() {

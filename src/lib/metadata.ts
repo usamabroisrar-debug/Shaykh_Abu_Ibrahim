@@ -11,8 +11,11 @@ type MetadataInput = {
   image?: string;
   type?: "website" | "article";
   publishedTime?: string;
+  modifiedTime?: string;
   authors?: string[];
   languages?: Record<string, string>;
+  noIndex?: boolean;
+  follow?: boolean;
 };
 
 const ogLocaleMap: Record<SiteLocale, string> = {
@@ -22,7 +25,21 @@ const ogLocaleMap: Record<SiteLocale, string> = {
 };
 
 function buildDefaultLanguages(canonical: string): Record<string, string> | undefined {
-  const nonLocalizedPrefixes = ["/admin", "/student", "/teacher", "/login", "/signup", "/forgot-password", "/reset-password", "/api"];
+  const nonLocalizedPrefixes = [
+    "/admin",
+    "/admin-verify",
+    "/student",
+    "/teacher",
+    "/login",
+    "/register",
+    "/signup",
+    "/forgot-password",
+    "/reset-password",
+    "/live-class",
+    "/certificates",
+    "/search",
+    "/api",
+  ];
   if (nonLocalizedPrefixes.some((prefix) => canonical.startsWith(prefix))) {
     return undefined;
   }
@@ -47,16 +64,32 @@ export function buildMetadata({
   image = siteConfig.ogImage,
   type = "website",
   publishedTime,
+  modifiedTime,
   authors,
   languages,
+  noIndex = false,
+  follow,
 }: MetadataInput): Metadata {
   const canonical = path === "/" ? "/" : `/${path.replace(/^\/+/, "")}`;
-  const resolvedLanguages = languages ?? buildDefaultLanguages(canonical);
+  const resolvedLanguages = noIndex ? undefined : (languages ?? buildDefaultLanguages(canonical));
+  const shouldFollow = follow ?? !noIndex;
 
   return {
     title,
     description,
     keywords,
+    ...(noIndex
+      ? {
+          robots: {
+            index: false,
+            follow: shouldFollow,
+            googleBot: {
+              index: false,
+              follow: shouldFollow,
+            },
+          },
+        }
+      : {}),
     alternates: {
       canonical,
       ...(resolvedLanguages ? { languages: resolvedLanguages } : {}),
@@ -69,6 +102,7 @@ export function buildMetadata({
       title,
       description,
       ...(type === "article" && publishedTime ? { publishedTime } : {}),
+      ...(type === "article" && modifiedTime ? { modifiedTime } : {}),
       ...(type === "article" && authors ? { authors } : {}),
       images: [
         {

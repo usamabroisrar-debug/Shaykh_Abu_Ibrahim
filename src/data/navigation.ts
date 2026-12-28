@@ -37,6 +37,7 @@ export const courseNavigation = [
 export const footerNavigation = {
   explore: [
     { label: "Online Courses", href: "/courses" },
+    { label: "Daily Reminders", href: "/daily-reminders" },
     { label: "Urdu Articles", href: "/blog?lang=ur" },
     { label: "English Articles", href: "/blog?lang=en" },
     { label: "Books", href: "/books" },
@@ -44,6 +45,7 @@ export const footerNavigation = {
   ],
   resources: [
     { label: "About Us", href: "/about" },
+    { label: "Global Timezones", href: "/international" },
     { label: "Contact Us", href: "/contact" },
     { label: "Privacy Policy", href: "/privacy-policy" },
     { label: "Disclaimer", href: "/disclaimer" },
