@@ -184,6 +184,7 @@
   padding-top: 14px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -209,6 +210,56 @@
 .downloadLink {
   background: #064e3b;
   color: #ffffff;
+}
+
+.shareButton {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(6, 78, 59, 0.22);
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.shareButton:hover {
+  background: rgba(6, 78, 59, 0.08);
+  border-color: rgba(6, 78, 59, 0.4);
+  transform: translateY(-1px);
+}
+
+.shareButton:focus-visible {
+  outline: 2px solid #064e3b;
+  outline-offset: 2px;
+}
+
+.shareButtonCopied {
+  background: rgba(6, 78, 59, 0.12);
+  border-color: rgba(6, 78, 59, 0.45);
+}
+
+.shareToast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: #064e3b;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 0 10px 25px rgba(6, 78, 59, 0.22);
+  pointer-events: none;
 }
 
 @media (max-width: 1439px) {

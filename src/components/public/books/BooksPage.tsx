@@ -3,12 +3,15 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { Card, Container, Section } from "@/components/shared";
 import { PageHero } from "@/components/public/PageHero/PageHero";
+import {
+  PUBLIC_BOOK_CATEGORY_ORDER,
+  mergeBookCategoryOptions,
+} from "@/data/books";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
 import type { SiteLocale } from "@/lib/locale";
-import { getPublicBooksFiltered } from "@/services/book/book.service";
+import { getPublicBooks, getPublicBooksFiltered } from "@/services/book/book.service";
+import { BookShareButton } from "./BookShareButton";
 import styles from "./BooksPage.module.css";
-
-const BOOK_CATEGORIES = ["Quran", "Aqidah", "Fiqh", "Character"] as const;
 
 export async function BooksPage({
   locale = "en",
@@ -19,7 +22,14 @@ export async function BooksPage({
 }) {
   const category = typeof searchParams?.category === "string" ? searchParams.category : "";
   const query = typeof searchParams?.q === "string" ? searchParams.q : "";
-  const books = await getPublicBooksFiltered({ category, query });
+  const [books, allPublishedBooks] = await Promise.all([
+    getPublicBooksFiltered({ category, query }),
+    getPublicBooks(),
+  ]);
+  const categoryOptions = mergeBookCategoryOptions(
+    PUBLIC_BOOK_CATEGORY_ORDER,
+    allPublishedBooks.map((item) => item.category)
+  );
 
   const copy = {
     en: {
@@ -97,7 +107,7 @@ export async function BooksPage({
               >
                 {copy.all}
               </Link>
-              {BOOK_CATEGORIES.map((cat) => (
+              {categoryOptions.map((cat) => (
                 <Link
                   key={cat}
                   href={buildUrl(cat)}
@@ -207,6 +217,11 @@ export async function BooksPage({
                           </a>
                         </>
                       ) : null}
+                      <BookShareButton
+                        slug={book.slug}
+                        title={localizedTitle}
+                        author={book.author}
+                      />
                     </div>
                   </div>
                 </Card>

@@ -41,6 +41,7 @@ import {
   getAdminBooks,
   updateAdminBook,
 } from "@/services/book/book.service";
+import { validateBookCategoryInput } from "@/data/books";
 import {
   createAdminCourse,
   deleteAdminCourse,
@@ -623,6 +624,11 @@ export async function createBookAction(formData: FormData) {
     redirect(buildAdminRedirect("error=book-create-failed", view));
   }
 
+  const categoryCheck = validateBookCategoryInput(cleanValue(formData.get("category")) || "Quran");
+  if (!categoryCheck.ok) {
+    redirect(buildAdminRedirect("error=book-create-failed", view));
+  }
+
   try {
     const uploadedFile = await saveUploadedFile(bookFile, "books/files");
     const uploadedCover = await saveUploadedFile(coverFile, "books/covers");
@@ -638,7 +644,7 @@ export async function createBookAction(formData: FormData) {
       slug: cleanValue(formData.get("slug")),
       author: cleanValue(formData.get("author")),
       language: cleanValue(formData.get("language")),
-      category: cleanValue(formData.get("category")) || "Quran",
+      category: categoryCheck.value,
       format: cleanValue(formData.get("format")) || "PDF Guide",
       pages: Number(formData.get("pages") || 1),
       summary: pickStorageText(summary, summaryUrdu, summaryArabic),
@@ -713,13 +719,18 @@ export async function updateBookAction(formData: FormData) {
       redirect(buildAdminRedirect("error=book-create-failed", view));
     }
 
+    const categoryCheck = validateBookCategoryInput(cleanValue(formData.get("category")) || "Quran");
+    if (!categoryCheck.ok) {
+      redirect(buildAdminRedirect("error=book-create-failed", view));
+    }
+
     await updateAdminBook({
       id: cleanValue(formData.get("id")),
       title: storageTitle,
       slug: cleanValue(formData.get("slug")),
       author: cleanValue(formData.get("author")),
       language: cleanValue(formData.get("language")),
-      category: cleanValue(formData.get("category")) || "Quran",
+      category: categoryCheck.value,
       format: cleanValue(formData.get("format")) || "PDF Guide",
       pages: Number(formData.get("pages") || 1),
       summary,
@@ -1991,6 +2002,16 @@ export async function saveBookAction(formData: FormData): Promise<BookActionResu
       };
     }
 
+    const rawCategory = cleanValue(formData.get("category"));
+    const categoryCheck = validateBookCategoryInput(rawCategory || "Quran");
+    if (!categoryCheck.ok) {
+      return {
+        ok: false,
+        kind: "error",
+        message: categoryCheck.message,
+      };
+    }
+
     const summaryText =
       pickStorageText(summaryParts.en, summaryParts.ur, summaryParts.ar) || fallbackSummary;
     const featuredNoteText = pickStorageText(
@@ -2004,7 +2025,7 @@ export async function saveBookAction(formData: FormData): Promise<BookActionResu
       slug: cleanValue(formData.get("slug")),
       author: cleanValue(formData.get("author")),
       language: cleanValue(formData.get("language")),
-      category: cleanValue(formData.get("category")) || "Quran",
+      category: categoryCheck.value,
       format: cleanValue(formData.get("format")) || "PDF Guide",
       pages: Math.max(1, Number(formData.get("pages") || 1)),
       summary: summaryText,

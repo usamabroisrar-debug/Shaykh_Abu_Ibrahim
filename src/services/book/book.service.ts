@@ -1,17 +1,36 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { shouldUseDatabaseReads } from "@/lib/server";
-import { type Book, type BookCategory } from "@/data/books";
+import {
+  matchPredefinedBookCategory,
+  normalizeBookCategory,
+  normalizeBookCategoryWhitespace,
+  type Book,
+} from "@/data/books";
 import { normalizeSlug } from "@/utils/slug";
 
-const categories: BookCategory[] = ["Aqidah", "Fiqh", "Quran", "Character"];
+async function resolveCanonicalBookCategory(value?: string | null): Promise<string> {
+  const cleaned = normalizeBookCategoryWhitespace(value);
+  if (!cleaned) return "Quran";
 
-function normalizeCategory(value?: string | null): BookCategory {
-  const match = categories.find(
-    (category) => category.toLowerCase() === (value || "").toLowerCase().trim()
-  );
+  const predefined = matchPredefinedBookCategory(cleaned);
+  if (predefined) return predefined;
 
-  return match ?? "Quran";
+  try {
+    const existing = await prisma.libraryBook.findFirst({
+      where: {
+        category: { equals: cleaned, mode: "insensitive" },
+      },
+      select: { category: true },
+    });
+    if (existing?.category) {
+      return normalizeBookCategoryWhitespace(existing.category) || cleaned;
+    }
+  } catch {
+    // Fall back to cleaned value if lookup fails.
+  }
+
+  return cleaned;
 }
 
 type BookLocaleContent = {
@@ -91,7 +110,7 @@ function mapDatabaseBook(book: {
     slug: book.slug,
     author: book.author || null,
     language: book.language || null,
-    category: normalizeCategory(book.category),
+    category: normalizeBookCategory(book.category),
     format: book.format,
     pages: book.pages,
     summary: summary || book.summary,
@@ -160,7 +179,7 @@ export async function getPublicBooksFiltered(options?: {
   const where: Record<string, unknown> = { status: "PUBLISHED" };
 
   if (category && category.toLowerCase() !== "all") {
-    where.category = { equals: normalizeCategory(category), mode: "insensitive" };
+    where.category = { equals: normalizeBookCategory(category), mode: "insensitive" };
   }
   if (language && language.toLowerCase() !== "all") {
     where.language = { contains: language, mode: "insensitive" };
@@ -245,6 +264,7 @@ export async function createAdminBook(input: {
 }) {
   const title = input.title.trim();
   const slug = await buildUniqueBookSlug(input.slug?.trim() || title);
+  const category = await resolveCanonicalBookCategory(input.category);
 
   return prisma.libraryBook.create({
     data: {
@@ -252,7 +272,7 @@ export async function createAdminBook(input: {
       slug,
       author: input.author?.trim() || null,
       language: input.language?.trim() || null,
-      category: normalizeCategory(input.category),
+      category,
       format: input.format.trim(),
       pages: Math.max(1, input.pages || 1),
       summary: input.summary.trim(),
@@ -283,6 +303,7 @@ export async function updateAdminBook(input: {
 }) {
   const title = input.title.trim();
   const slug = await buildUniqueBookSlug(input.slug?.trim() || title, input.id);
+  const category = await resolveCanonicalBookCategory(input.category);
 
   return prisma.libraryBook.update({
     where: {
@@ -293,7 +314,7 @@ export async function updateAdminBook(input: {
       slug,
       author: input.author?.trim() || null,
       language: input.language?.trim() || null,
-      category: normalizeCategory(input.category),
+      category,
       format: input.format.trim(),
       pages: Math.max(1, input.pages || 1),
       summary: input.summary.trim(),

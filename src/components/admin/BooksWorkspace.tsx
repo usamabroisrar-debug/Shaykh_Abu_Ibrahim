@@ -19,6 +19,14 @@ import {
   X,
 } from "lucide-react";
 import type { AdminBookRecord, BookActionResult } from "@/app/(admin)/admin/actions";
+import {
+  BOOK_CATEGORY_MAX_LENGTH,
+  CUSTOM_BOOK_CATEGORY_VALUE,
+  PREDEFINED_BOOK_CATEGORIES,
+  matchPredefinedBookCategory,
+  mergeBookCategoryOptions,
+  validateBookCategoryInput,
+} from "@/data/books";
 import styles from "./DailySliderWorkspace.module.css";
 
 type Props = {
@@ -46,6 +54,7 @@ function createEmptyDraft() {
     author: "",
     language: "English",
     category: "Quran",
+    customCategory: "",
     format: "PDF Guide",
     pages: "32",
     status: "PUBLISHED" as "DRAFT" | "PUBLISHED" | "ARCHIVED",
@@ -196,12 +205,14 @@ export function BooksWorkspace({
 
   function startEdit(book: AdminBookRecord) {
     clearFileSelections();
+    const matchedPredefined = matchPredefinedBookCategory(book.category);
     setDraft({
       id: book.id,
       slug: book.slug,
       author: book.author || "",
       language: book.language || "English",
-      category: book.category || "Quran",
+      category: matchedPredefined ?? CUSTOM_BOOK_CATEGORY_VALUE,
+      customCategory: matchedPredefined ? "" : book.category || "",
       format: book.format || "PDF Guide",
       pages: String(book.pages || 1),
       status: book.status,
@@ -272,6 +283,15 @@ export function BooksWorkspace({
       return;
     }
 
+    const isCustomCategory = draft.category === CUSTOM_BOOK_CATEGORY_VALUE;
+    const categoryCheck = validateBookCategoryInput(
+      isCustomCategory ? draft.customCategory : draft.category
+    );
+    if (!categoryCheck.ok) {
+      setFormError(categoryCheck.message);
+      return;
+    }
+
     saveLockRef.current = true;
     setIsSaving(true);
     showToast("loading", isEditing ? "Updating book..." : "Saving book...");
@@ -282,7 +302,7 @@ export function BooksWorkspace({
       formData.set("slug", draft.slug.trim());
       formData.set("author", draft.author.trim());
       formData.set("language", draft.language.trim());
-      formData.set("category", draft.category);
+      formData.set("category", categoryCheck.value);
       formData.set("format", draft.format.trim() || "PDF Guide");
       formData.set("pages", String(Math.round(pagesNumber)));
       formData.set("status", draft.status);
@@ -456,12 +476,22 @@ export function BooksWorkspace({
                   name="category"
                   className={styles.select}
                   value={draft.category}
-                  onChange={(e) => setDraft((p) => ({ ...p, category: e.target.value }))}
+                  onChange={(e) => {
+                    const nextCategory = e.target.value;
+                    setDraft((p) => ({
+                      ...p,
+                      category: nextCategory,
+                      customCategory:
+                        nextCategory === CUSTOM_BOOK_CATEGORY_VALUE ? p.customCategory : "",
+                    }));
+                  }}
                 >
-                  <option value="Quran">Quran</option>
-                  <option value="Fiqh">Fiqh</option>
-                  <option value="Aqidah">Aqidah</option>
-                  <option value="Character">Character</option>
+                  {PREDEFINED_BOOK_CATEGORIES.map((categoryOption) => (
+                    <option key={categoryOption} value={categoryOption}>
+                      {categoryOption}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_BOOK_CATEGORY_VALUE}>Custom</option>
                 </select>
               </label>
 
@@ -484,6 +514,26 @@ export function BooksWorkspace({
                 </select>
               </label>
             </div>
+
+            {draft.category === CUSTOM_BOOK_CATEGORY_VALUE ? (
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Custom Category *</span>
+                <input
+                  name="customCategory"
+                  className={styles.input}
+                  value={draft.customCategory}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, customCategory: e.target.value }))
+                  }
+                  placeholder="e.g., Hadith, Tafseer, Seerah"
+                  maxLength={BOOK_CATEGORY_MAX_LENGTH}
+                  required
+                />
+                <span className={styles.hint}>
+                  Enter a concise category name (2–{BOOK_CATEGORY_MAX_LENGTH} characters).
+                </span>
+              </label>
+            ) : null}
 
             <div className={styles.split}>
               <label className={styles.field}>
@@ -819,10 +869,14 @@ export function BooksWorkspace({
               aria-label="Filter books by category"
             >
               <option value="ALL">All categories</option>
-              <option value="Quran">Quran</option>
-              <option value="Fiqh">Fiqh</option>
-              <option value="Aqidah">Aqidah</option>
-              <option value="Character">Character</option>
+              {mergeBookCategoryOptions(
+                PREDEFINED_BOOK_CATEGORIES,
+                items.map((book) => book.category)
+              ).map((categoryOption) => (
+                <option key={categoryOption} value={categoryOption}>
+                  {categoryOption}
+                </option>
+              ))}
             </select>
 
             <select
