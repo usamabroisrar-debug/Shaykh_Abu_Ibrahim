@@ -221,6 +221,7 @@ export async function BooksPage({
                         slug={book.slug}
                         title={localizedTitle}
                         author={book.author}
+                        coverUrl={book.coverUrl}
                       />
                     </div>
                   </div>

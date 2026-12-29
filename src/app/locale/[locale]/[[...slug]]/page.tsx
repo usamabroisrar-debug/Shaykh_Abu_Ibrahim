@@ -105,8 +105,33 @@ export async function generateMetadata({
       const book = await getPublicBookBySlug(itemSlug);
       if (book) {
         resolvedTitle = resolveLocalizedInlineText(book.title, resolvedLocale);
-        resolvedDescription =
-          resolveLocalizedRichText(book.summary, resolvedLocale) || defaultMeta.description;
+        const rawSummary = (
+          resolveLocalizedRichText(book.summary, resolvedLocale) || defaultMeta.description
+        )
+          .replace(/\s+/g, " ")
+          .trim();
+        const shortSummary = rawSummary.length > 160 ? `${rawSummary.slice(0, 157)}...` : rawSummary;
+        resolvedDescription = book.author?.trim()
+          ? `By ${book.author.trim()} — ${shortSummary}`
+          : shortSummary;
+        const hasImageCover = Boolean(book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf"));
+        return buildMetadata({
+          title: resolvedTitle,
+          description: resolvedDescription,
+          path: canonicalPath,
+          locale: resolvedLocale,
+          type: ogType,
+          image: hasImageCover ? book.coverUrl! : siteConfig.ogImage,
+          imageWidth: hasImageCover ? 800 : 1200,
+          imageHeight: hasImageCover ? 1067 : 630,
+          imageAlt: hasImageCover ? `${resolvedTitle} cover` : resolvedTitle,
+          languages: {
+            en: `${siteConfig.url}${subPath || "/"}`,
+            ur: `${siteConfig.url}/locale/ur${subPath}`,
+            ar: `${siteConfig.url}/locale/ar${subPath}`,
+            "x-default": `${siteConfig.url}${subPath || "/"}`,
+          },
+        });
       }
     } else if (sectionKey === "daily-reminders") {
       const data = await getPublishedReminderBySlug(itemSlug);

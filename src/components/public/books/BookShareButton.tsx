@@ -8,7 +8,54 @@ type BookShareButtonProps = {
   slug: string;
   title: string;
   author?: string | null;
+  coverUrl?: string | null;
 };
+
+function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return true;
+  }
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    (error as { name?: string }).name === "AbortError"
+  );
+}
+
+async function fetchCoverAsFile(
+  coverUrl: string,
+  slug: string
+): Promise<File | null> {
+  if (typeof fetch !== "function" || typeof File === "undefined") {
+    return null;
+  }
+  const resolvedUrl = /^https?:\/\//i.test(coverUrl)
+    ? coverUrl
+    : `${window.location.origin}${coverUrl.startsWith("/") ? "" : "/"}${coverUrl}`;
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(resolvedUrl, {
+      mode: "cors",
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const blob = await response.blob();
+    if (!blob.type.startsWith("image/")) {
+      return null;
+    }
+    const ext = blob.type.split("/")[1]?.split(";")[0] || "jpg";
+    return new File([blob], `${slug}-cover.${ext}`, { type: blob.type });
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
 
 function fallbackCopyText(text: string): boolean {
   if (typeof document === "undefined") return false;
@@ -32,7 +79,7 @@ function fallbackCopyText(text: string): boolean {
   return copied;
 }
 
-export function BookShareButton({ slug, title, author }: BookShareButtonProps) {
+export function BookShareButton({ slug, title, author, coverUrl }: BookShareButtonProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copiedRecently, setCopiedRecently] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -93,6 +140,23 @@ export function BookShareButton({ slug, title, author }: BookShareButtonProps) {
 
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
+        if (
+          coverUrl &&
+          !coverUrl.toLowerCase().endsWith(".pdf") &&
+          typeof navigator.canShare === "function"
+        ) {
+          const coverFile = await fetchCoverAsFile(coverUrl, slug);
+          if (coverFile && navigator.canShare({ files: [coverFile] })) {
+            await navigator.share({
+              title,
+              text: shareText,
+              url: shareUrl,
+              files: [coverFile],
+            });
+            return;
+          }
+        }
+
         await navigator.share({
           title,
           text: shareText,
@@ -100,15 +164,7 @@ export function BookShareButton({ slug, title, author }: BookShareButtonProps) {
         });
         return;
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        if (
-          typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          (error as { name?: string }).name === "AbortError"
-        ) {
+        if (isAbortError(error)) {
           return;
         }
         // Fall back to clipboard if Web Share failed for non-cancellation reasons.

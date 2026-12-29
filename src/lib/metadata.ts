@@ -9,6 +9,9 @@ type MetadataInput = {
   locale?: SiteLocale;
   keywords?: string[];
   image?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageAlt?: string;
   type?: "website" | "article";
   publishedTime?: string;
   modifiedTime?: string;
@@ -17,6 +20,15 @@ type MetadataInput = {
   noIndex?: boolean;
   follow?: boolean;
 };
+
+export function toAbsoluteSiteUrl(value: string): string {
+  const trimmed = value.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return `${siteConfig.url}${normalizedPath}`;
+}
 
 const ogLocaleMap: Record<SiteLocale, string> = {
   en: "en_US",
@@ -62,6 +74,9 @@ export function buildMetadata({
   locale = "en",
   keywords = siteConfig.keywords,
   image = siteConfig.ogImage,
+  imageWidth = 1200,
+  imageHeight = 630,
+  imageAlt,
   type = "website",
   publishedTime,
   modifiedTime,
@@ -73,6 +88,8 @@ export function buildMetadata({
   const canonical = path === "/" ? "/" : `/${path.replace(/^\/+/, "")}`;
   const resolvedLanguages = noIndex ? undefined : (languages ?? buildDefaultLanguages(canonical));
   const shouldFollow = follow ?? !noIndex;
+  const resolvedImage = toAbsoluteSiteUrl(image || siteConfig.ogImage);
+  const resolvedAlt = imageAlt || title;
 
   return {
     title,
@@ -106,10 +123,10 @@ export function buildMetadata({
       ...(type === "article" && authors ? { authors } : {}),
       images: [
         {
-          url: image,
-          width: 1200,
-          height: 630,
-          alt: title,
+          url: resolvedImage,
+          width: imageWidth,
+          height: imageHeight,
+          alt: resolvedAlt,
         },
       ],
     },
@@ -117,7 +134,7 @@ export function buildMetadata({
       card: "summary_large_image",
       title,
       description,
-      images: [image],
+      images: [resolvedImage],
     },
   };
 }

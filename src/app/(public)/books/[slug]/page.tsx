@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BookDetailPage } from "@/components/public/books/BookDetailPage";
+import { siteConfig } from "@/config/site";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
 import { buildMetadata } from "@/lib/metadata";
 import { getPublicBookBySlug } from "@/services/book/book.service";
@@ -20,11 +21,23 @@ export async function generateMetadata(
     });
   }
 
+  const bookTitle = resolveLocalizedInlineText(book.title, "en");
+  const rawSummary = resolveLocalizedRichText(book.summary, "en").replace(/\s+/g, " ").trim();
+  const shortSummary = rawSummary.length > 160 ? `${rawSummary.slice(0, 157)}...` : rawSummary;
+  const description = book.author?.trim()
+    ? `By ${book.author.trim()} — ${shortSummary}`
+    : shortSummary;
+  const hasImageCover = Boolean(book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf"));
+
   return buildMetadata({
-    title: resolveLocalizedInlineText(book.title, "en"),
-    description: resolveLocalizedRichText(book.summary, "en"),
+    title: bookTitle,
+    description,
     path: `/books/${book.slug}`,
-    keywords: [resolveLocalizedInlineText(book.title, "en"), book.category, "Islamic study resources"],
+    image: hasImageCover ? book.coverUrl! : siteConfig.ogImage,
+    imageWidth: hasImageCover ? 800 : 1200,
+    imageHeight: hasImageCover ? 1067 : 630,
+    imageAlt: hasImageCover ? `${bookTitle} cover` : bookTitle,
+    keywords: [bookTitle, book.category, "Islamic study resources"],
   });
 }
 
