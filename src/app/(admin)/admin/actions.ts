@@ -666,6 +666,7 @@ export async function createBookAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/books");
   revalidatePath("/admin");
+  updateTag("public-books");
   updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=book-created", view));
 }
@@ -683,6 +684,7 @@ export async function deleteBookAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/books");
   revalidatePath("/admin");
+  updateTag("public-books");
   updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=book-deleted", view));
 }
@@ -746,6 +748,7 @@ export async function updateBookAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/books");
   revalidatePath("/admin");
+  updateTag("public-books");
   updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=book-created", view));
 }
@@ -2038,6 +2041,7 @@ export async function saveBookAction(formData: FormData): Promise<BookActionResu
     revalidatePath(`/books/${saved.slug}`);
     revalidatePath("/admin");
     revalidatePath("/sitemap.xml");
+    updateTag("public-books");
     updateTag("public-search-catalog");
 
     const books = serializeAdminBooks(await getAdminBooks());
@@ -2106,6 +2110,7 @@ export async function toggleBookStatusAction(formData: FormData): Promise<BookAc
     revalidatePath(`/books/${existing.slug}`);
     revalidatePath("/admin");
     revalidatePath("/sitemap.xml");
+    updateTag("public-books");
     updateTag("public-search-catalog");
 
     const books = serializeAdminBooks(await getAdminBooks());
@@ -2147,6 +2152,7 @@ export async function deleteBookWorkspaceAction(formData: FormData): Promise<Boo
     revalidatePath("/books");
     revalidatePath("/admin");
     revalidatePath("/sitemap.xml");
+    updateTag("public-books");
     updateTag("public-search-catalog");
 
     const books = serializeAdminBooks(await getAdminBooks());

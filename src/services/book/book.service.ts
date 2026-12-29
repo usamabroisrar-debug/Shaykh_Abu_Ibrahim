@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { shouldUseDatabaseReads } from "@/lib/server";
 import { type Book, type BookCategory } from "@/data/books";
@@ -101,23 +102,31 @@ function mapDatabaseBook(book: {
   };
 }
 
+const getCachedPublishedBooks = unstable_cache(
+  async () => {
+    try {
+      return await prisma.libraryBook.findMany({
+        where: {
+          status: "PUBLISHED",
+        },
+        orderBy: {
+          updatedAt: "desc",
+        },
+      });
+    } catch {
+      return [];
+    }
+  },
+  ["public-books-list"],
+  { revalidate: 300, tags: ["public-books"] }
+);
+
 async function getDatabasePublishedBooks() {
   if (!shouldUseDatabaseReads()) {
     return [];
   }
 
-  try {
-    return await prisma.libraryBook.findMany({
-      where: {
-        status: "PUBLISHED",
-      },
-      orderBy: {
-        updatedAt: "desc",
-      },
-    });
-  } catch {
-    return [];
-  }
+  return getCachedPublishedBooks();
 }
 
 export async function getPublicBooks(limit?: number) {
@@ -136,10 +145,19 @@ export async function getPublicBooksFiltered(options?: {
     return [] as Book[];
   }
 
-  const where: Record<string, unknown> = { status: "PUBLISHED" };
   const category = options?.category?.trim();
   const language = options?.language?.trim();
   const query = options?.query?.trim();
+
+  if (
+    (!category || category.toLowerCase() === "all") &&
+    (!language || language.toLowerCase() === "all") &&
+    !query
+  ) {
+    return getPublicBooks();
+  }
+
+  const where: Record<string, unknown> = { status: "PUBLISHED" };
 
   if (category && category.toLowerCase() !== "all") {
     where.category = { equals: normalizeCategory(category), mode: "insensitive" };
@@ -169,6 +187,12 @@ export async function getPublicBooksFiltered(options?: {
 
 export async function getPublicBookBySlug(slug: string) {
   if (shouldUseDatabaseReads()) {
+    const cachedBooks = await getPublicBooks();
+    const cachedMatch = cachedBooks.find((item) => item.slug === slug);
+    if (cachedMatch) {
+      return cachedMatch;
+    }
+
     try {
       const databaseBook = await prisma.libraryBook.findFirst({
         where: {

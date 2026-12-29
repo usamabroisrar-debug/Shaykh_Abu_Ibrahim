@@ -31,16 +31,28 @@
   box-shadow: var(--shadow-sm);
 }
 
+.coverFrame {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 440px;
+  margin-bottom: 22px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(6, 78, 59, 0.12);
+  background: #faf8f3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
 .cover {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  margin-bottom: 22px;
-  border-radius: 22px;
-  background-color: #f7f1d5;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  filter: drop-shadow(0 10px 22px rgba(15, 23, 42, 0.14));
 }
 
 .panel strong,

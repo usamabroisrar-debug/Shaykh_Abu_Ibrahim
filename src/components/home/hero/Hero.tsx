@@ -52,6 +52,7 @@ export async function Hero({ locale = "en" }: { locale?: SiteLocale }) {
               height={620}
               sizes="(max-width: 960px) calc(100vw - 32px), 46vw"
               priority
+              fetchPriority="high"
               className={styles.heroImage}
             />
           </div>

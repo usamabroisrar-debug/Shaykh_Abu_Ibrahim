@@ -104,15 +104,18 @@ export async function BookDetailPage({ slug, locale = "en" }: BookDetailPageProp
 
           <div className={styles.panel}>
             {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
-              <Image
-                src={book.coverUrl}
-                alt={resolveLocalizedInlineText(book.title, locale)}
-                width={640}
-                height={400}
-                sizes="(max-width: 768px) calc(100vw - 48px), 400px"
-                className={styles.cover}
-                style={{ objectFit: "cover" }}
-              />
+              <div className={styles.coverFrame}>
+                <Image
+                  src={book.coverUrl}
+                  alt={resolveLocalizedInlineText(book.title, locale)}
+                  width={540}
+                  height={720}
+                  priority
+                  sizes="(max-width: 768px) calc(100vw - 64px), 380px"
+                  className={styles.cover}
+                  style={{ objectFit: "contain" }}
+                />
+              </div>
             ) : book.coverUrl ? (
               <span
                 className={styles.cover}

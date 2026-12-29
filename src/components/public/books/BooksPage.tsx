@@ -133,16 +133,21 @@ export async function BooksPage({
 
           {books.length ? (
             <div className={styles.grid} data-count={Math.min(books.length, 4)}>
-              {books.map((book) => (
+              {books.map((book, idx) => {
+                const localizedTitle = resolveLocalizedInlineText(book.title, locale);
+                const localizedCategory =
+                  resolveLocalizedInlineText(book.category, locale) || book.category;
+                return (
                 <Card key={book.id} className={styles.card}>
                   <div className={styles.coverFrame}>
                     {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
                       <Image
                         src={book.coverUrl}
-                        alt={resolveLocalizedInlineText(book.title, locale)}
-                        width={400}
-                        height={520}
-                        sizes="(max-width: 767px) calc(100vw - 64px), (max-width: 1099px) 44vw, 28vw"
+                        alt={localizedTitle}
+                        width={450}
+                        height={600}
+                        priority={idx < 4}
+                        sizes="(max-width: 767px) calc(100vw - 64px), (max-width: 1099px) 44vw, 24vw"
                         className={styles.coverImage}
                       />
                     ) : book.coverUrl ? (
@@ -152,9 +157,12 @@ export async function BooksPage({
                         aria-hidden="true"
                       />
                     ) : (
-                      <span className={styles.coverPlaceholder} aria-hidden="true">
-                        <BookOpen size={36} strokeWidth={1.5} />
-                      </span>
+                      <div className={styles.coverFallback} aria-hidden="true">
+                        <span className={styles.coverFallbackRule} />
+                        <BookOpen size={28} strokeWidth={1.6} />
+                        <span className={styles.coverFallbackCat}>{localizedCategory}</span>
+                        <strong className={styles.coverFallbackTitle}>{localizedTitle}</strong>
+                      </div>
                     )}
                   </div>
 
@@ -202,7 +210,8 @@ export async function BooksPage({
                     </div>
                   </div>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className={styles.emptyState}>{copy.empty}</div>
