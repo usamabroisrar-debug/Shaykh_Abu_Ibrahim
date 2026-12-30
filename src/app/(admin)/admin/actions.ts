@@ -45,8 +45,25 @@ import { validateBookCategoryInput } from "@/data/books";
 import {
   createAdminCourse,
   deleteAdminCourse,
+  getAdminCourses,
   updateAdminCourse,
 } from "@/services/course/course.service";
+import {
+  COURSE_CATEGORY_OPTIONS,
+  validateCourseStringListInput,
+  validateCourseStructuredInfo,
+  validateCurriculumModulesInput,
+  type CourseCurriculumModule,
+  type CourseStructuredInfo,
+} from "@/data/courses";
+import {
+  discardHomepageCmsDraft,
+  publishHomepageCms,
+  restorePreviousHomepageCms,
+  saveHomepageCmsDraft,
+  validateHomepageCmsConfig,
+  type HomepageCmsConfig,
+} from "@/services/settings/homepage-cms.service";
 import { issueCertificate } from "@/services/certificate/certificate.service";
 import { normalizeSlug } from "@/utils/slug";
 
@@ -474,6 +491,7 @@ export async function createCourseAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/courses");
   revalidatePath("/admin");
+  updateTag("public-courses");
   updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=course-created", view));
 }
@@ -500,6 +518,7 @@ export async function deleteCourseAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/courses");
   revalidatePath("/admin");
+  updateTag("public-courses");
   updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=course-deleted", view));
 }
@@ -516,7 +535,8 @@ export async function updateCourseAction(formData: FormData) {
     const displayOrderRaw = cleanValue(formData.get("displayOrder"));
     const displayOrder = displayOrderRaw ? Number(displayOrderRaw) : undefined;
 
-    let courseImage = cleanValue(formData.get("existingImage"));
+    const removeImage = formData.get("removeImage") === "true";
+    let courseImage = removeImage ? "" : cleanValue(formData.get("existingImage"));
     const imageFile = formData.get("imageFile");
     const imageUrl = cleanValue(formData.get("imageUrl"));
     if (imageFile instanceof File && imageFile.size > 0) {
@@ -571,6 +591,7 @@ export async function updateCourseAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/courses");
   revalidatePath("/admin");
+  updateTag("public-courses");
   updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=course-created", view));
 }
@@ -599,6 +620,7 @@ export async function toggleCourseStatusAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/courses");
   revalidatePath("/admin");
+  updateTag("public-courses");
   updateTag("public-search-catalog");
   redirect(buildAdminRedirect("success=course-created", view));
 }
@@ -2189,5 +2211,582 @@ export async function deleteBookWorkspaceAction(formData: FormData): Promise<Boo
       kind: "error",
       message: "Unable to delete book. Please try again.",
     };
+  }
+}
+
+export type AdminCourseLocaleContent = {
+  title?: Partial<Record<"en" | "ur" | "ar", string>>;
+  description?: Partial<Record<"en" | "ur" | "ar", string>>;
+  content?: Partial<Record<"en" | "ur" | "ar", string>>;
+  image?: string;
+  order?: number;
+  category?: string;
+  whatsappMessage?: Partial<Record<"en" | "ur" | "ar", string>>;
+  curriculumModules?: CourseCurriculumModule[];
+  outcomes?: string[];
+  structuredInfo?: CourseStructuredInfo;
+};
+
+export type AdminCourseRecord = {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  content: string | null;
+  level: string | null;
+  duration: string | null;
+  price: number;
+  featured: boolean;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  teacherName: string | null;
+  lessonsCount: number;
+  enrollmentsCount: number;
+  localeContent: AdminCourseLocaleContent | null;
+  updatedAt: string;
+};
+
+export type CourseActionResult = {
+  ok: boolean;
+  kind: "success" | "info" | "error";
+  message: string;
+  courses?: AdminCourseRecord[];
+};
+
+function serializeAdminCourses(
+  rows: Awaited<ReturnType<typeof getAdminCourses>>
+): AdminCourseRecord[] {
+  return rows.map((course) => {
+    const lc =
+      course.localeContent &&
+      typeof course.localeContent === "object" &&
+      !Array.isArray(course.localeContent)
+        ? (course.localeContent as AdminCourseLocaleContent)
+        : null;
+    return {
+      id: course.id,
+      title: course.title,
+      slug: course.slug,
+      description: course.description,
+      content: course.content,
+      level: course.level,
+      duration: course.duration,
+      price: Number(course.price || 0),
+      featured: course.featured,
+      status: course.status,
+      teacherName: course.teacher?.name || null,
+      lessonsCount: course.lessons.length,
+      enrollmentsCount: course.enrollments.length,
+      localeContent: lc,
+      updatedAt: course.updatedAt.toISOString(),
+    };
+  });
+}
+
+export async function saveCourseWorkspaceAction(
+  formData: FormData
+): Promise<CourseActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const titleParts = readLocaleInputs(formData, "title");
+  const descriptionParts = readLocaleInputs(formData, "description");
+  const contentParts = readLocaleInputs(formData, "content");
+  const whatsappParts = readLocaleInputs(formData, "whatsappMessage");
+
+  if (!requireAtLeastOne(titleParts.en, titleParts.ur, titleParts.ar)) {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please provide a course title (English, Urdu, or Arabic).",
+    };
+  }
+
+  if (!requireAtLeastOne(descriptionParts.en, descriptionParts.ur, descriptionParts.ar)) {
+    return {
+      ok: false,
+      kind: "error",
+      message: "Please provide a course description.",
+    };
+  }
+
+  const modulesCheck = validateCurriculumModulesInput(formData.get("curriculumModulesJson"));
+  if (!modulesCheck.ok) {
+    return { ok: false, kind: "error", message: modulesCheck.message };
+  }
+
+  const outcomesCheck = validateCourseStringListInput(
+    formData.get("outcomesJson"),
+    "Learning outcomes"
+  );
+  if (!outcomesCheck.ok) {
+    return { ok: false, kind: "error", message: outcomesCheck.message };
+  }
+
+  let rawStructuredInfo: unknown = {};
+  const structuredJson = formData.get("structuredInfoJson");
+  if (typeof structuredJson === "string" && structuredJson.trim()) {
+    try {
+      rawStructuredInfo = JSON.parse(structuredJson);
+    } catch {
+      return { ok: false, kind: "error", message: "Invalid structured course information." };
+    }
+  }
+  const infoCheck = validateCourseStructuredInfo(rawStructuredInfo);
+  if (!infoCheck.ok) {
+    return { ok: false, kind: "error", message: infoCheck.message };
+  }
+
+  const rawCategory = cleanValue(formData.get("category"));
+  const matchedCategory = COURSE_CATEGORY_OPTIONS.find(
+    (item) => item.toLowerCase() === rawCategory.toLowerCase()
+  );
+
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const status = (rawStatus === "PUBLISHED" || rawStatus === "ARCHIVED" ? rawStatus : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+  const featured = formData.get("featured") === "on" || formData.get("featured") === "true";
+  const displayOrderRaw = cleanValue(formData.get("displayOrder"));
+  const displayOrder = displayOrderRaw ? Number(displayOrderRaw) : undefined;
+  const priceRaw = Number(formData.get("price") || 0);
+  const price = Number.isFinite(priceRaw) && priceRaw >= 0 ? priceRaw : 0;
+
+  try {
+    const removeImage = formData.get("removeImage") === "true";
+    let courseImage = removeImage ? "" : cleanValue(formData.get("existingImage"));
+    const imageFile = formData.get("imageFile");
+    const imageUrl = cleanValue(formData.get("imageUrl"));
+    if (imageFile instanceof File && imageFile.size > 0) {
+      const savedUpload = await saveUploadedFile(imageFile, "courses");
+      if (savedUpload?.url) {
+        courseImage = savedUpload.url;
+      }
+    } else if (imageUrl) {
+      if (!isSafeUrl(imageUrl)) {
+        return {
+          ok: false,
+          kind: "error",
+          message: "Please enter a valid http(s) or local upload URL for course image.",
+        };
+      }
+      courseImage = imageUrl;
+    }
+
+    let existingLocaleContent: AdminCourseLocaleContent = {};
+    if (id) {
+      const existing = await prisma.course.findUnique({
+        where: { id },
+        select: { localeContent: true },
+      });
+      if (
+        existing?.localeContent &&
+        typeof existing.localeContent === "object" &&
+        !Array.isArray(existing.localeContent)
+      ) {
+        existingLocaleContent = existing.localeContent as AdminCourseLocaleContent;
+      }
+    }
+
+    const fallbackContentFromModules = modulesCheck.modules.length
+      ? modulesCheck.modules.flatMap((m) => [m.title, ...m.topics]).join("\n")
+      : "";
+    const contentEn = contentParts.en || fallbackContentFromModules;
+
+    const mergedLocaleContent: AdminCourseLocaleContent = {
+      ...existingLocaleContent,
+      title: buildLocaleField(titleParts.en, titleParts.ur, titleParts.ar),
+      description: buildLocaleField(descriptionParts.en, descriptionParts.ur, descriptionParts.ar),
+      content: buildLocaleField(contentEn, contentParts.ur, contentParts.ar),
+      image: removeImage
+        ? undefined
+        : courseImage || existingLocaleContent.image || undefined,
+      order:
+        typeof displayOrder === "number" && Number.isFinite(displayOrder)
+          ? displayOrder
+          : existingLocaleContent.order,
+      category: matchedCategory || existingLocaleContent.category,
+      whatsappMessage: buildLocaleField(whatsappParts.en, whatsappParts.ur, whatsappParts.ar),
+      curriculumModules: modulesCheck.modules,
+      outcomes: outcomesCheck.items,
+      structuredInfo: infoCheck.info,
+    };
+
+    const payload = {
+      title: pickStorageText(titleParts.en, titleParts.ur, titleParts.ar),
+      slug: cleanValue(formData.get("slug")),
+      description: pickStorageText(descriptionParts.en, descriptionParts.ur, descriptionParts.ar),
+      content: pickStorageText(contentEn, contentParts.ur, contentParts.ar),
+      localeContent: mergedLocaleContent,
+      level: cleanValue(formData.get("level")) || "All Levels",
+      duration:
+        infoCheck.info.courseDuration || cleanValue(formData.get("duration")) || "Flexible schedule",
+      status,
+      featured,
+      price,
+    };
+
+    const saved = id
+      ? await updateAdminCourse({ id, ...payload })
+      : await createAdminCourse(payload);
+
+    logSecurityEvent({
+      action: id ? "admin.course_update" : "admin.course_create",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "course",
+      targetId: saved.id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/courses");
+    revalidatePath(`/courses/${saved.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-courses");
+    updateTag("public-search-catalog");
+
+    const courses = serializeAdminCourses(await getAdminCourses());
+    return {
+      ok: true,
+      kind: id ? "info" : "success",
+      message: id ? "Course updated successfully." : "Course created successfully.",
+      courses,
+    };
+  } catch (error) {
+    console.error("Course save failed", error);
+    if (isUploadStorageError(error)) {
+      return {
+        ok: false,
+        kind: "error",
+        message: "Upload storage is unavailable in this environment. Please provide a valid URL or configure Vercel Blob.",
+      };
+    }
+    return {
+      ok: false,
+      kind: "error",
+      message: "Unable to save course. Please try again.",
+    };
+  }
+}
+
+export async function toggleCourseStatusWorkspaceAction(
+  formData: FormData
+): Promise<CourseActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const rawStatus = cleanValue(formData.get("status")).toUpperCase();
+  const nextStatus = (rawStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT") as
+    | "DRAFT"
+    | "PUBLISHED"
+    | "ARCHIVED";
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid course selected." };
+  }
+
+  try {
+    const existing = await prisma.course.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+    if (!existing) {
+      return { ok: false, kind: "error", message: "Course not found." };
+    }
+
+    await prisma.course.update({
+      where: { id },
+      data: { status: nextStatus },
+    });
+
+    logSecurityEvent({
+      action: "admin.course_status",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "course",
+      targetId: id,
+      detail: nextStatus,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/courses");
+    revalidatePath(`/courses/${existing.slug}`);
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-courses");
+    updateTag("public-search-catalog");
+
+    const courses = serializeAdminCourses(await getAdminCourses());
+    return {
+      ok: true,
+      kind: "info",
+      message: nextStatus === "PUBLISHED" ? "Course published." : "Course moved to draft.",
+      courses,
+    };
+  } catch {
+    return { ok: false, kind: "error", message: "Unable to update course status." };
+  }
+}
+
+export async function toggleCourseFeaturedAction(
+  formData: FormData
+): Promise<CourseActionResult> {
+  const actor = await requireAdminAccess();
+  const id = cleanValue(formData.get("id"));
+  const nextFeatured = formData.get("featured") === "true";
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid course selected." };
+  }
+
+  try {
+    const existing = await prisma.course.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+    if (!existing) {
+      return { ok: false, kind: "error", message: "Course not found." };
+    }
+
+    await prisma.course.update({
+      where: { id },
+      data: { featured: nextFeatured },
+    });
+
+    logSecurityEvent({
+      action: "admin.course_featured",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "course",
+      targetId: id,
+      detail: String(nextFeatured),
+    });
+
+    revalidatePath("/");
+    revalidatePath("/courses");
+    revalidatePath(`/courses/${existing.slug}`);
+    revalidatePath("/admin");
+    updateTag("public-courses");
+
+    const courses = serializeAdminCourses(await getAdminCourses());
+    return {
+      ok: true,
+      kind: "info",
+      message: nextFeatured
+        ? "Course marked as featured on homepage."
+        : "Course removed from homepage featured section.",
+      courses,
+    };
+  } catch {
+    return { ok: false, kind: "error", message: "Unable to update featured status." };
+  }
+}
+
+export async function deleteCourseWorkspaceAction(
+  formData: FormData
+): Promise<CourseActionResult> {
+  const actor = await requireFullAdminAccess();
+  const id = cleanValue(formData.get("id"));
+
+  if (!id) {
+    return { ok: false, kind: "error", message: "Invalid course selected." };
+  }
+
+  try {
+    await deleteAdminCourse(id);
+    logSecurityEvent({
+      action: "admin.course_delete",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "course",
+      targetId: id,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/courses");
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
+    updateTag("public-courses");
+    updateTag("public-search-catalog");
+
+    const courses = serializeAdminCourses(await getAdminCourses());
+    return {
+      ok: true,
+      kind: "success",
+      message: "Course deleted successfully.",
+      courses,
+    };
+  } catch {
+    return { ok: false, kind: "error", message: "Unable to delete course." };
+  }
+}
+
+export type HomepageCmsActionResult = {
+  ok: boolean;
+  kind: "success" | "info" | "error";
+  message: string;
+  config?: HomepageCmsConfig;
+  hasDraft?: boolean;
+  hasPrevious?: boolean;
+};
+
+export async function saveHomepageCmsDraftAction(
+  configJson: string
+): Promise<HomepageCmsActionResult> {
+  const actor = await requireFullAdminAccess();
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(configJson);
+  } catch {
+    return { ok: false, kind: "error", message: "Invalid homepage configuration payload." };
+  }
+
+  const check = validateHomepageCmsConfig(parsed);
+  if (!check.ok) {
+    return { ok: false, kind: "error", message: check.message };
+  }
+
+  try {
+    await saveHomepageCmsDraft(check.config);
+    logSecurityEvent({
+      action: "admin.homepage_cms_draft",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "setting",
+      targetId: "homepage_cms_draft",
+    });
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "info",
+      message: "Homepage draft saved. Public site remains unchanged until published.",
+      config: check.config,
+      hasDraft: true,
+    };
+  } catch {
+    return { ok: false, kind: "error", message: "Unable to save homepage draft." };
+  }
+}
+
+export async function publishHomepageCmsAction(
+  configJson: string
+): Promise<HomepageCmsActionResult> {
+  const actor = await requireFullAdminAccess();
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(configJson);
+  } catch {
+    return { ok: false, kind: "error", message: "Invalid homepage configuration payload." };
+  }
+
+  const check = validateHomepageCmsConfig(parsed);
+  if (!check.ok) {
+    return { ok: false, kind: "error", message: check.message };
+  }
+
+  try {
+    await publishHomepageCms(check.config);
+    logSecurityEvent({
+      action: "admin.homepage_cms_publish",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "setting",
+      targetId: "homepage_cms_published",
+    });
+    revalidatePath("/");
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "success",
+      message: "Homepage published and live cache invalidated.",
+      config: check.config,
+      hasDraft: false,
+      hasPrevious: true,
+    };
+  } catch {
+    return { ok: false, kind: "error", message: "Unable to publish homepage configuration." };
+  }
+}
+
+export async function discardHomepageCmsDraftAction(): Promise<HomepageCmsActionResult> {
+  const actor = await requireFullAdminAccess();
+  try {
+    await discardHomepageCmsDraft();
+    logSecurityEvent({
+      action: "admin.homepage_cms_discard_draft",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "setting",
+      targetId: "homepage_cms_draft",
+    });
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "info",
+      message: "Unsaved homepage draft discarded.",
+      hasDraft: false,
+    };
+  } catch {
+    return { ok: false, kind: "error", message: "Unable to discard homepage draft." };
+  }
+}
+
+export async function restorePreviousHomepageCmsAction(): Promise<HomepageCmsActionResult> {
+  const actor = await requireFullAdminAccess();
+  try {
+    const restored = await restorePreviousHomepageCms();
+    if (!restored) {
+      return { ok: false, kind: "error", message: "No previous published configuration available." };
+    }
+    logSecurityEvent({
+      action: "admin.homepage_cms_restore",
+      outcome: "SUCCESS",
+      actorId: actor.id,
+      actorRole: actor.role,
+      targetType: "setting",
+      targetId: "homepage_cms_published",
+    });
+    revalidatePath("/");
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      kind: "success",
+      message: "Previous published homepage configuration restored.",
+      config: restored,
+      hasDraft: false,
+    };
+  } catch {
+    return { ok: false, kind: "error", message: "Unable to restore previous configuration." };
+  }
+}
+
+export async function uploadHomepageAssetAction(
+  formData: FormData
+): Promise<{ ok: boolean; url?: string; message: string }> {
+  await requireFullAdminAccess();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, message: "Please select an image file." };
+  }
+  try {
+    const saved = await saveUploadedFile(file, "homepage");
+    if (!saved?.url) {
+      return { ok: false, message: "Unable to upload image." };
+    }
+    return { ok: true, url: saved.url, message: "Image uploaded. Publish to make it live." };
+  } catch (error) {
+    if (isUploadStorageError(error)) {
+      return {
+        ok: false,
+        message: "Upload storage is unavailable in this environment. Provide an image URL or configure Vercel Blob.",
+      };
+    }
+    return { ok: false, message: "Unable to upload image." };
   }
 }

@@ -1,0 +1,129 @@
+.wrapper {
+  margin-top: 12px;
+  border: 1px solid rgba(6, 78, 59, 0.14);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
+  overflow: hidden;
+}
+
+.trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--primary-dark);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.trigger:hover {
+  background: rgba(6, 78, 59, 0.05);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.triggerLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.countBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(6, 78, 59, 0.1);
+  color: var(--primary-dark);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--primary);
+  transition: transform 200ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.panel {
+  border-top: 1px solid rgba(6, 78, 59, 0.1);
+}
+
+.panelInner {
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.moduleBlock {
+  display: grid;
+  gap: 4px;
+}
+
+.moduleTitle {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.moduleIndex {
+  color: var(--primary);
+}
+
+.moduleDesc {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-light);
+  line-height: 1.45;
+}
+
+.topicList {
+  margin: 2px 0 0;
+  padding-inline-start: 16px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.77rem;
+  color: var(--text-light);
+  line-height: 1.45;
+}
+
+.fullLink {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+  margin-top: 2px;
+}
+
+.fullLink:hover {
+  text-decoration: underline;
+}
+
+:global(body[data-locale="ur"]) .trigger,
+:global(body[data-locale="ur"]) .moduleTitle,
+:global(body[data-locale="ur"]) .topicList,
+:global(body[data-locale="ur"]) .fullLink {
+  font-family: var(--urdu-font);
+  line-height: 1.6;
+}

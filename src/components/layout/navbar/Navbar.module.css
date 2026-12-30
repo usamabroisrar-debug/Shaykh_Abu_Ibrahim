@@ -363,18 +363,21 @@
 .logoWrap {
     padding: 4px;
     gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .actions {
-    gap: 6px;
+    gap: 5px;
+    flex-shrink: 0;
   }
 
   .logoTitle {
-    font-size: 0.8rem;
-    max-width: 112px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 0.85rem;
+    line-height: 1.15;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .logoText {
@@ -384,11 +387,18 @@
   .logo {
     width: 34px;
     height: 34px;
+    flex-shrink: 0;
   }
 
   .menuButton {
     width: 36px;
     height: 36px;
+  }
+
+  @media (max-width: 375px) {
+    .logoTitle {
+      font-size: 0.8rem;
+    }
   }
 
   :global(body[data-locale="ur"]) .logoTitle {

@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { shouldUseDatabaseReads } from "@/lib/server";
+import { isDatabaseConfigured, shouldUseDatabaseReads } from "@/lib/server";
 import {
   matchPredefinedBookCategory,
   normalizeBookCategory,
@@ -141,7 +141,7 @@ const getCachedPublishedBooks = unstable_cache(
 );
 
 async function getDatabasePublishedBooks() {
-  if (!shouldUseDatabaseReads()) {
+  if (!isDatabaseConfigured()) {
     return [];
   }
 

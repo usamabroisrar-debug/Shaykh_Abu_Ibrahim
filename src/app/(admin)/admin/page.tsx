@@ -30,6 +30,8 @@ import { StructuredEditor } from "@/components/admin/StructuredEditor";
 import { DailySliderWorkspace } from "@/components/admin/DailySliderWorkspace";
 import { DailyRemindersWorkspace } from "@/components/admin/DailyRemindersWorkspace";
 import { BooksWorkspace } from "@/components/admin/BooksWorkspace";
+import { CoursesWorkspace } from "@/components/admin/CoursesWorkspace";
+import { HomepageWorkspace } from "@/components/admin/HomepageWorkspace";
 import { UserDeleteButton } from "@/components/admin/UserDeleteButton";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import {
@@ -50,13 +52,15 @@ import {
   getHomepageHeroSettings,
   getSiteSettings,
 } from "@/services/settings/site-settings.service";
+import { getAdminHomepageCmsState } from "@/services/settings/homepage-cms.service";
 import { getAllDailyGuidanceSlides } from "@/services/slider/daily-slider.service";
 import { getAdminReminders } from "@/services/reminder/daily-reminder.service";
 import {
   type AdminBookRecord,
+  type AdminCourseLocaleContent,
+  type AdminCourseRecord,
   createBlogAction,
   createAssignmentAction,
-  createCourseAction,
   createEnrollmentAction,
   createLiveClassAction,
   createLessonAction,
@@ -64,25 +68,31 @@ import {
   createPaymentAction,
   deleteBlogAction,
   deleteBookWorkspaceAction,
-  deleteCourseAction,
+  deleteCourseWorkspaceAction,
   deleteDailyReminderAction,
   deleteDailySlideAction,
   deleteUserAccountAction,
+  discardHomepageCmsDraftAction,
   issueCertificateAction,
+  publishHomepageCmsAction,
   reorderDailySlideAction,
+  restorePreviousHomepageCmsAction,
   saveBookAction,
+  saveCourseWorkspaceAction,
   saveDailyReminderAction,
   saveDailySlideAction,
+  saveHomepageCmsDraftAction,
   saveHomepageHeroSettingsAction,
   saveSiteSettingsAction,
+  uploadHomepageAssetAction,
   toggleBlogStatusAction,
   toggleBookStatusAction,
-  toggleCourseStatusAction,
+  toggleCourseFeaturedAction,
+  toggleCourseStatusWorkspaceAction,
   toggleDailyReminderStatusAction,
   toggleDailySlideAction,
   updateAdmissionStatusAction,
   updateBlogAction,
-  updateCourseAction,
   updateLiveClassAction,
   updateTeacherApprovalAction,
 } from "./actions";
@@ -229,6 +239,7 @@ type WorkspaceView =
   | "operations"
   | "reminders"
   | "slider"
+  | "homepage"
   | "settings";
 
 type Notice = {
@@ -252,6 +263,7 @@ const workspaceViews: WorkspaceView[] = [
   "operations",
   "reminders",
   "slider",
+  "homepage",
   "settings",
 ];
 
@@ -650,7 +662,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     // Keep the admin workspace available while database content is still sparse.
   }
 
-  const [blogs, courses, books, siteSettings, heroSettings, sliderSlides, adminReminders] = await Promise.all([
+  const [blogs, courses, books, siteSettings, heroSettings, sliderSlides, adminReminders, homepageCmsState] = await Promise.all([
     getAdminBlogs(),
     getAdminCourses(),
     getAdminBooks(),
@@ -658,6 +670,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     getHomepageHeroSettings(),
     getAllDailyGuidanceSlides(),
     getAdminReminders(),
+    getAdminHomepageCmsState(),
   ]);
   const adminBrandName = resolveLocalizedInlineText(siteSettings.brandName, locale);
   const siteSettingsForm = {
@@ -712,16 +725,6 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
     return matchesSearch && matchesStatus;
   });
 
-  const filteredCourses = courses.filter((course) => {
-    const matchesSearch = !searchTerm
-      ? true
-      : [course.title, course.slug, course.level, course.teacher?.name]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(searchTerm));
-    const matchesStatus = statusFilter === "ALL" ? true : course.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-
   const notice = getStatusMessage(searchParams.success || searchParams.error, copy);
   const totalDrafts =
     blogs.filter((item) => item.status === "DRAFT").length +
@@ -773,6 +776,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
         { view: "payments", label: "Payments", icon: CreditCard },
         { view: "certificates", label: "Certificates", icon: Award },
         { view: "notifications", label: "Notifications", icon: Bell },
+        { view: "homepage", label: "Homepage Management", icon: LayoutDashboard },
         { view: "settings", label: "Website Settings", icon: Settings },
       ],
     },
@@ -2693,340 +2697,38 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
   }
 
   function renderCourseWorkspace() {
+    const serializedCourses: AdminCourseRecord[] = courses.map((course) => ({
+      id: course.id,
+      title: course.title,
+      slug: course.slug,
+      description: course.description,
+      content: course.content,
+      level: course.level,
+      duration: course.duration,
+      price: Number(course.price || 0),
+      featured: course.featured,
+      status: course.status,
+      teacherName: course.teacher?.name || null,
+      lessonsCount: course.lessons.length,
+      enrollmentsCount: course.enrollments.length,
+      localeContent:
+        course.localeContent &&
+        typeof course.localeContent === "object" &&
+        !Array.isArray(course.localeContent)
+          ? (course.localeContent as AdminCourseLocaleContent)
+          : null,
+      updatedAt: course.updatedAt.toISOString(),
+    }));
     return (
       <div className={styles.workspaceStack}>
         {renderWorkspaceHeader(copy.modules.courses.title, copy.modules.courses.description)}
-        {renderFilterBar()}
-        <div className={styles.workspaceColumns}>
-          <article className={styles.editorCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.views.courses}</span>
-                <h3>{copy.modules.courses.createTitle}</h3>
-              </div>
-            </div>
-            <form action={createCourseAction} className={styles.adminForm}>
-              <input type="hidden" name="view" value="courses" />
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.title}</span>
-                  <input name="title" placeholder="Course title" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.titleUrdu}</span>
-                  <input name="titleUrdu" dir="rtl" placeholder="Urdu course title" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Author</span>
-                  <input name="author" placeholder="Author or compiler name" />
-                </label>
-                <label className={styles.field}>
-                  <span>Language</span>
-                  <input name="language" placeholder="English / Urdu / Arabic" />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.slug}</span>
-                  <input name="slug" placeholder="auto-generate-ho-jayega" />
-                </label>
-                <div className={styles.infoPanel}>
-                  <strong>{copy.modules.courses.title}</strong>
-                  <p>{copy.modules.courses.description}</p>
-                </div>
-              </div>
-              <div className={styles.formTriple}>
-                <label className={styles.field}>
-                  <span>{copy.common.level}</span>
-                  <select name="level" defaultValue="All Levels">
-                    <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Advanced">Advanced</option>
-                    <option value="All Levels">All Levels</option>
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.status}</span>
-                  <select name="status" defaultValue="PUBLISHED">
-                    {statusOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.price}</span>
-                  <input name="price" type="number" min="0" step="1" defaultValue="0" />
-                </label>
-              </div>
-              <div className={styles.formTriple}>
-                <label className={styles.field}>
-                  <span>{copy.common.duration}</span>
-                  <input name="duration" placeholder="8 Weeks" />
-                </label>
-                <label className={styles.field}>
-                  <span>Display Order</span>
-                  <input name="displayOrder" type="number" min="1" defaultValue="10" />
-                </label>
-                <label className={styles.checkboxField}>
-                  <input type="checkbox" name="featured" defaultChecked />
-                  <span>{copy.common.featuredHome}</span>
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Course Image Upload</span>
-                  <input type="file" name="imageFile" accept="image/*" />
-                </label>
-                <label className={styles.field}>
-                  <span>Or Course Image URL</span>
-                  <input name="imageUrl" placeholder="/images/courses/... or https://..." />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>Custom WhatsApp Enrollment Message (EN)</span>
-                  <input
-                    name="whatsappMessage"
-                    placeholder="Assalamu Alaikum, I am interested in enrolling in..."
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span>Custom WhatsApp Enrollment Message (UR)</span>
-                  <input
-                    name="whatsappMessageUrdu"
-                    dir="rtl"
-                    placeholder="السلام علیکم، میں اس کورس میں داخلہ لینا چاہتا ہوں..."
-                  />
-                </label>
-              </div>
-              <div className={styles.formSplit}>
-                <label className={styles.field}>
-                  <span>{copy.common.description}</span>
-                  <textarea name="description" />
-                </label>
-                <label className={styles.field}>
-                  <span>{copy.common.descriptionUrdu}</span>
-                  <textarea name="descriptionUrdu" dir="rtl" />
-                </label>
-              </div>
-              <StructuredEditor
-                name="content"
-                label={copy.common.content}
-                placeholder="Each line can be one curriculum point"
-              />
-              <StructuredEditor
-                name="contentUrdu"
-                label={copy.common.contentUrdu}
-                dir="rtl"
-                placeholder="Each line can be one Urdu curriculum point"
-              />
-              <button type="submit" className={styles.primaryAction}>
-                {copy.modules.courses.create}
-              </button>
-            </form>
-          </article>
-
-          <article className={styles.listCard}>
-            <div className={styles.panelHeader}>
-              <div>
-                <span className={styles.sectionEyebrow}>{copy.common.totalItems}</span>
-                <h3>{copy.modules.courses.listTitle}</h3>
-              </div>
-              <span className={styles.counterBadge}>{filteredCourses.length}</span>
-            </div>
-            <div className={styles.recordList}>
-              {filteredCourses.length ? (
-                filteredCourses.map((course) => (
-                  <div key={course.id} className={styles.recordItem}>
-                    <div className={styles.recordTop}>
-                      <strong>{resolveLocalizedInlineText(course.title, locale)}</strong>
-                      <span className={styles.statusPill}>{course.status}</span>
-                    </div>
-                    <p className={styles.recordMeta}>
-                      {course.level || copy.meta.allLevels} |{" "}
-                      {course.featured ? copy.meta.featured : copy.meta.standard}
-                    </p>
-                    <details className={styles.editDetails}>
-                      <summary className={styles.editSummary}>{copy.common.edit}</summary>
-                      <form action={updateCourseAction} className={styles.editForm}>
-                        <input type="hidden" name="id" value={course.id} />
-                        <input type="hidden" name="view" value="courses" />
-                        <input
-                          type="hidden"
-                          name="existingImage"
-                          value={
-                            course.localeContent &&
-                            typeof course.localeContent === "object" &&
-                            !Array.isArray(course.localeContent) &&
-                            typeof (course.localeContent as Record<string, unknown>)
-                              .image === "string"
-                              ? String(
-                                  (course.localeContent as Record<string, unknown>)
-                                    .image
-                                )
-                              : ""
-                          }
-                        />
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>{copy.common.title}</span>
-                            <input name="title" defaultValue={course.title} required />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.slug}</span>
-                            <input name="slug" defaultValue={course.slug} />
-                          </label>
-                        </div>
-                        <div className={styles.formTriple}>
-                          <label className={styles.field}>
-                            <span>{copy.common.level}</span>
-                            <input name="level" defaultValue={course.level || ""} />
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.status}</span>
-                            <select name="status" defaultValue={course.status}>
-                              {statusOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label className={styles.field}>
-                            <span>{copy.common.price}</span>
-                            <input
-                              name="price"
-                              type="number"
-                              defaultValue={Number(course.price || 0)}
-                            />
-                          </label>
-                        </div>
-                        <div className={styles.formTriple}>
-                          <label className={styles.field}>
-                            <span>{copy.common.duration}</span>
-                            <input name="duration" defaultValue={course.duration || ""} />
-                          </label>
-                          <label className={styles.field}>
-                            <span>Display Order</span>
-                            <input
-                              name="displayOrder"
-                              type="number"
-                              min="1"
-                              defaultValue={
-                                course.localeContent &&
-                                typeof course.localeContent === "object" &&
-                                !Array.isArray(course.localeContent) &&
-                                typeof (course.localeContent as Record<string, unknown>)
-                                  .order === "number"
-                                  ? Number(
-                                      (course.localeContent as Record<string, unknown>)
-                                        .order
-                                    )
-                                  : 999
-                              }
-                            />
-                          </label>
-                          <label className={styles.checkboxField}>
-                            <input type="checkbox" name="featured" defaultChecked={course.featured} />
-                            <span>{copy.common.featuredHome}</span>
-                          </label>
-                        </div>
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>Course Image Upload</span>
-                            <input type="file" name="imageFile" accept="image/*" />
-                          </label>
-                          <label className={styles.field}>
-                            <span>Course Image URL</span>
-                            <input
-                              name="imageUrl"
-                              defaultValue={
-                                course.localeContent &&
-                                typeof course.localeContent === "object" &&
-                                !Array.isArray(course.localeContent) &&
-                                typeof (course.localeContent as Record<string, unknown>)
-                                  .image === "string"
-                                  ? String(
-                                      (course.localeContent as Record<string, unknown>)
-                                        .image
-                                    )
-                                  : ""
-                              }
-                            />
-                          </label>
-                        </div>
-                        <div className={styles.formSplit}>
-                          <label className={styles.field}>
-                            <span>Custom WhatsApp Message (EN)</span>
-                            <input
-                              name="whatsappMessageEn"
-                              defaultValue={getLocaleFieldValue(
-                                course.localeContent,
-                                "whatsappMessage",
-                                "en"
-                              )}
-                            />
-                          </label>
-                          <label className={styles.field}>
-                            <span>Custom WhatsApp Message (UR)</span>
-                            <input
-                              name="whatsappMessageUr"
-                              dir="rtl"
-                              defaultValue={getLocaleFieldValue(
-                                course.localeContent,
-                                "whatsappMessage",
-                                "ur"
-                              )}
-                            />
-                          </label>
-                        </div>
-                        <label className={styles.field}>
-                          <span>{copy.common.description}</span>
-                          <textarea name="description" defaultValue={course.description || ""} required />
-                        </label>
-                        <StructuredEditor
-                          name="content"
-                          label={copy.common.content}
-                          defaultValue={course.content || ""}
-                        />
-                        <button type="submit" className={styles.secondaryAction}>
-                          {copy.common.save}
-                        </button>
-                      </form>
-                    </details>
-                    <div className={styles.recordActions}>
-                      <form action={toggleCourseStatusAction} className={styles.inlineAction}>
-                        <input type="hidden" name="id" value={course.id} />
-                        <input type="hidden" name="view" value="courses" />
-                        <input
-                          type="hidden"
-                          name="nextStatus"
-                          value={course.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}
-                        />
-                        <button type="submit" className={styles.secondaryAction}>
-                          {course.status === "PUBLISHED" ? "Deactivate" : "Activate"}
-                        </button>
-                      </form>
-                      <form action={deleteCourseAction} className={styles.inlineAction}>
-                        <input type="hidden" name="id" value={course.id} />
-                        <input type="hidden" name="view" value="courses" />
-                        <button type="submit" className={styles.dangerButton}>
-                          {copy.common.delete}
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className={styles.emptyState}>{copy.modules.courses.empty}</div>
-              )}
-            </div>
-          </article>
-        </div>
+        <CoursesWorkspace
+          courses={serializedCourses}
+          saveAction={saveCourseWorkspaceAction}
+          toggleStatusAction={toggleCourseStatusWorkspaceAction}
+          toggleFeaturedAction={toggleCourseFeaturedAction}
+          deleteAction={deleteCourseWorkspaceAction}
+        />
       </div>
     );
   }
@@ -3585,8 +3287,41 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                                     : view === "reminders"
                                       ? renderRemindersWorkspace()
                                       : view === "slider"
-                                      ? renderSliderWorkspace()
-                                      : renderSettingsWorkspace()}
+                                        ? renderSliderWorkspace()
+                                        : view === "homepage"
+                                          ? (
+                                            <div className={styles.workspaceStack}>
+                                              {renderWorkspaceHeader(
+                                                "Homepage Management",
+                                                "Control homepage section visibility, ordering, hero, highlights, featured courses, about, and books."
+                                              )}
+                                              <HomepageWorkspace
+                                                initialPublished={homepageCmsState.published}
+                                                initialDraft={homepageCmsState.draft}
+                                                initialHasDraft={homepageCmsState.hasDraft}
+                                                initialHasPrevious={homepageCmsState.hasPrevious}
+                                                courses={courses.map((c) => ({
+                                                  id: c.id,
+                                                  title: c.title,
+                                                  slug: c.slug,
+                                                  status: c.status,
+                                                  featured: c.featured,
+                                                }))}
+                                                books={books.map((b) => ({
+                                                  id: b.id,
+                                                  title: b.title,
+                                                  slug: b.slug,
+                                                  status: b.status,
+                                                }))}
+                                                saveDraftAction={saveHomepageCmsDraftAction}
+                                                publishAction={publishHomepageCmsAction}
+                                                discardDraftAction={discardHomepageCmsDraftAction}
+                                                restorePreviousAction={restorePreviousHomepageCmsAction}
+                                                uploadAssetAction={uploadHomepageAssetAction}
+                                              />
+                                            </div>
+                                          )
+                                          : renderSettingsWorkspace()}
         </div>
       </div>
     </div>

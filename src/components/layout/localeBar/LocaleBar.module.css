@@ -137,6 +137,23 @@
   font-size: 0.78rem;
 }
 
+@media (max-width: 520px) {
+  .languageSelect {
+    height: 34px;
+    padding: 0 20px 0 8px;
+    font-size: 0.74rem;
+    border-radius: 9px;
+  }
+
+  .selectIcon {
+    inset-inline-end: 5px;
+  }
+
+  :global(body[data-locale="ur"]) .languageSelect {
+    font-size: 0.82rem;
+  }
+}
+
 .languageSelect:hover {
   background: var(--surface);
   border-color: var(--primary);

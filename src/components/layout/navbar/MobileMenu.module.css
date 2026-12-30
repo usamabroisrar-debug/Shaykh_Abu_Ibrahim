@@ -25,6 +25,7 @@
   /* backdrop overlay - intentionally same in both themes */
   opacity: 0;
   transition: 0.25s ease;
+  touch-action: none;
 }
 
 .open .backdrop {
@@ -36,9 +37,17 @@
   top: 0;
   inset-inline-end: 0;
   width: min(390px, 90vw);
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface);
-  padding: 22px;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
   transform: translateX(105%);
   transition: 0.3s ease;
   box-shadow: var(--shadow-lg);
@@ -58,32 +67,46 @@
 
 .top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.brand > div {
+  min-width: 0;
 }
 
 .brand strong {
   display: block;
   color: var(--primary-dark);
-  font-size: 1rem;
+  font-size: 0.98rem;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .brand span {
   display: block;
   margin-top: 3px;
   color: var(--text-light);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .close {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   border: 1px solid var(--border-dark);
   border-radius: 14px;
   background: var(--surface-soft);
@@ -93,10 +116,38 @@
   cursor: pointer;
 }
 
+.localeRow {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.localeBtn {
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.localeBtnActive {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
 .links {
-  margin-top: 34px;
+  margin-top: 20px;
   display: grid;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .links a {

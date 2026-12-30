@@ -1,6 +1,17 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { isDatabaseConfigured, shouldUseDatabaseReads } from "@/lib/server";
-import { type Course, type CourseCategory, type CourseLevel } from "@/data/courses";
+import {
+  COURSE_CATEGORY_OPTIONS,
+  validateCourseStringListInput,
+  validateCourseStructuredInfo,
+  validateCurriculumModulesInput,
+  type Course,
+  type CourseCategory,
+  type CourseCurriculumModule,
+  type CourseLevel,
+  type CourseStructuredInfo,
+} from "@/data/courses";
 import { normalizeSlug } from "@/utils/slug";
 
 const categoryImageMap: Record<CourseCategory, string> = {
@@ -79,7 +90,11 @@ type CourseLocaleContent = {
   content?: Partial<Record<"en" | "ur" | "ar", string>>;
   image?: string;
   order?: number;
+  category?: string;
   whatsappMessage?: Partial<Record<"en" | "ur" | "ar", string>>;
+  curriculumModules?: CourseCurriculumModule[];
+  outcomes?: string[];
+  structuredInfo?: CourseStructuredInfo;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -113,10 +128,10 @@ function toPublicCourseFromDb(course: {
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   level: string | null;
   duration: string | null;
-  price: { toNumber(): number } | null;
+  price: { toNumber(): number } | number | string | null;
   featured: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | string;
+  updatedAt: Date | string;
   teacher: { name: string | null; image: string | null } | null;
   lessons: { id: string }[];
   enrollments: { id: string }[];
@@ -129,7 +144,13 @@ function toPublicCourseFromDb(course: {
     localeContent.whatsappMessage,
     undefined
   );
-  const category = inferCourseCategory(course.title);
+  const explicitCategory =
+    typeof localeContent.category === "string"
+      ? COURSE_CATEGORY_OPTIONS.find(
+          (item) => item.toLowerCase() === localeContent.category?.trim().toLowerCase()
+        )
+      : undefined;
+  const category = explicitCategory || inferCourseCategory(course.title);
   const customImage =
     typeof localeContent.image === "string" && localeContent.image.trim()
       ? localeContent.image.trim()
@@ -143,6 +164,58 @@ function toPublicCourseFromDb(course: {
   const description =
     (typeof localizedDescription === "string" ? localizedDescription : localizedDescription.en) ||
     `${course.title} built for students who want structured Islamic learning with clear progress.`;
+
+  const modulesValidation = validateCurriculumModulesInput(localeContent.curriculumModules);
+  const curriculumModules = modulesValidation.ok && modulesValidation.modules.length
+    ? modulesValidation.modules
+    : undefined;
+
+  const outcomesValidation = validateCourseStringListInput(localeContent.outcomes, "Outcomes");
+  const customOutcomes = outcomesValidation.ok && outcomesValidation.items.length
+    ? outcomesValidation.items
+    : null;
+
+  const infoValidation = validateCourseStructuredInfo(localeContent.structuredInfo);
+  const structuredInfo = infoValidation.ok && Object.keys(infoValidation.info).length
+    ? infoValidation.info
+    : undefined;
+
+  const fallbackCurriculumLines = buildListFromContent(
+    typeof localizedContent === "string"
+      ? localizedContent
+      : localizedContent.en || localizedContent.ur || localizedContent.ar,
+    [
+      "Guided weekly lessons",
+      "Teacher-led explanation",
+      "Practical assignments",
+      "Structured revision",
+    ]
+  );
+
+  const curriculumLines = curriculumModules
+    ? curriculumModules.flatMap((mod) => [mod.title, ...mod.topics]).slice(0, 16)
+    : fallbackCurriculumLines;
+
+  const teacherName = structuredInfo?.instructorName
+    ? structuredInfo.instructorName
+    : normalizeInstructorName(course.teacher?.name);
+
+  const requirements = structuredInfo?.prerequisites
+    ? [structuredInfo.prerequisites]
+    : [
+        "Stable internet connection",
+        "Regular attendance",
+        "Notebook for study",
+      ];
+
+  const resolvedPrice =
+    typeof course.price === "number"
+      ? course.price
+      : typeof course.price === "string"
+        ? Number(course.price) || 0
+        : course.price && typeof course.price.toNumber === "function"
+          ? course.price.toNumber()
+          : 0;
 
   return {
     id: course.id,
@@ -163,13 +236,13 @@ function toPublicCourseFromDb(course: {
         : course.status === "ARCHIVED"
           ? "Archived"
           : "Draft",
-    duration: course.duration?.trim() || "Flexible schedule",
+    duration: structuredInfo?.courseDuration || course.duration?.trim() || "Flexible schedule",
     language: "English, Urdu, Arabic",
     students: course.enrollments.length,
-    lessons: Math.max(course.lessons.length, 1),
+    lessons: Math.max(course.lessons.length, curriculumModules ? curriculumModules.length : 1),
     rating: 5,
     reviews: 0,
-    price: course.price?.toNumber() || 0,
+    price: resolvedPrice,
     discountPrice: undefined,
     certificate: true,
     featured: course.featured,
@@ -178,29 +251,17 @@ function toPublicCourseFromDb(course: {
     order: displayOrder,
     tags: [category, "Islamic Learning", "Online Course"],
     teacher: {
-      name: normalizeInstructorName(course.teacher?.name),
+      name: teacherName,
       slug: "teachers",
       image: course.teacher?.image || "/images/logo-transparent.webp",
       designation: "Islamic Instructor",
     },
-    curriculum: buildListFromContent(
-      typeof localizedContent === "string"
-        ? localizedContent
-        : localizedContent.en || localizedContent.ur || localizedContent.ar,
-      [
-      "Guided weekly lessons",
-      "Teacher-led explanation",
-      "Practical assignments",
-      "Structured revision",
-      ]
-    ),
+    curriculum: curriculumLines,
+    curriculumModules,
+    structuredInfo,
     rawContent: localizedContent || undefined,
-    requirements: [
-      "Stable internet connection",
-      "Regular attendance",
-      "Notebook for study",
-    ],
-    outcomes: [
+    requirements,
+    outcomes: customOutcomes || [
       `Build stronger understanding in ${course.title}`,
       "Study with clearer structure and consistency",
       "Follow guided progress with teacher support",
@@ -210,46 +271,60 @@ function toPublicCourseFromDb(course: {
       description,
       keywords: [course.title, category, "Online Islamic Course"],
     },
-    createdAt: course.createdAt.toISOString().slice(0, 10),
-    updatedAt: course.updatedAt.toISOString().slice(0, 10),
+    createdAt: new Date(course.createdAt).toISOString().slice(0, 10),
+    updatedAt: new Date(course.updatedAt).toISOString().slice(0, 10),
   };
 }
 
+const getCachedPublishedCourses = unstable_cache(
+  async () => {
+    try {
+      const rows = await prisma.course.findMany({
+        where: {
+          status: "PUBLISHED",
+        },
+        include: {
+          lessons: {
+            select: {
+              id: true,
+            },
+          },
+          enrollments: {
+            select: {
+              id: true,
+            },
+          },
+          teacher: {
+            select: {
+              name: true,
+              image: true,
+            },
+          },
+        },
+        orderBy: {
+          updatedAt: "desc",
+        },
+      });
+      return rows.map((row) => ({
+        ...row,
+        price: row.price ? Number(row.price) : 0,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      }));
+    } catch {
+      return [];
+    }
+  },
+  ["public-courses-list"],
+  { revalidate: 300, tags: ["public-courses"] }
+);
+
 async function getDatabasePublishedCourses() {
-  if (!shouldUseDatabaseReads()) {
+  if (!isDatabaseConfigured()) {
     return [];
   }
 
-  try {
-    return await prisma.course.findMany({
-      where: {
-        status: "PUBLISHED",
-      },
-      include: {
-        lessons: {
-          select: {
-            id: true,
-          },
-        },
-        enrollments: {
-          select: {
-            id: true,
-          },
-        },
-        teacher: {
-          select: {
-            name: true,
-            image: true,
-          },
-        },
-      },
-      orderBy: {
-        updatedAt: "desc",
-      },
-    });
-  } catch {
-    return [];
-  }
+  return getCachedPublishedCourses();
 }
 
 export async function getCourseBySlugFromDb(slug: string) {
@@ -647,6 +722,12 @@ export async function getFeaturedPublicCourses(limit = 6) {
 
 export async function getPublicCourseBySlug(slug: string) {
   if (shouldUseDatabaseReads()) {
+    const cachedCourses = await getPublicCourses();
+    const cachedMatch = cachedCourses.find((item) => item.slug === slug);
+    if (cachedMatch) {
+      return cachedMatch;
+    }
+
     try {
       const databaseCourse = await prisma.course.findFirst({
         where: {

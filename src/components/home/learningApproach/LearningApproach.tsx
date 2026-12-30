@@ -1,5 +1,9 @@
 import { Container, Section, SectionTitle } from "@/components/shared";
 import type { SiteLocale } from "@/lib/locale";
+import {
+  resolveCmsText,
+  type HomepageCmsConfig,
+} from "@/services/settings/homepage-cms.service";
 import styles from "./LearningApproach.module.css";
 
 const approachCopy: Record<
@@ -91,9 +95,27 @@ const approachCopy: Record<
   },
 };
 
-export function LearningApproach({ locale = "en" }: { locale?: SiteLocale }) {
+export function LearningApproach({
+  locale = "en",
+  methodology,
+}: {
+  locale?: SiteLocale;
+  methodology?: HomepageCmsConfig["methodology"];
+}) {
   const copy = approachCopy[locale] ?? approachCopy.en;
   const isRtl = locale === "ur" || locale === "ar";
+  const heading = methodology ? resolveCmsText(methodology.heading, locale, copy.title) : copy.title;
+  const description = methodology
+    ? resolveCmsText(methodology.description, locale, copy.description)
+    : copy.description;
+  const steps =
+    methodology && methodology.steps.length > 0
+      ? methodology.steps.map((s, idx) => ({
+          step: String(idx + 1).padStart(2, "0"),
+          title: resolveCmsText(s.title, locale),
+          detail: resolveCmsText(s.detail, locale),
+        }))
+      : copy.steps;
 
   return (
     <Section variant="light">
@@ -101,13 +123,13 @@ export function LearningApproach({ locale = "en" }: { locale?: SiteLocale }) {
         <div dir={isRtl ? "rtl" : "ltr"}>
           <SectionTitle
             eyebrow={copy.eyebrow}
-            title={copy.title}
-            description={copy.description}
+            title={heading}
+            description={description}
             align="left"
           />
 
           <div className={styles.grid}>
-            {copy.steps.map((item) => (
+            {steps.map((item) => (
               <article key={item.step} className={styles.card}>
                 <span className={styles.step}>{item.step}</span>
                 <h3 className={styles.title}>{item.title}</h3>

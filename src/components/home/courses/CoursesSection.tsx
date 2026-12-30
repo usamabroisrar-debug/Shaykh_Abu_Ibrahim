@@ -2,6 +2,11 @@ import { ArrowRight } from "lucide-react";
 import { Button, Container, Section, SectionTitle } from "@/components/shared";
 import type { SiteLocale } from "@/lib/locale";
 import { getPublicCourses } from "@/services/course/course.service";
+import {
+  resolveCmsText,
+  type HomepageCmsConfig,
+  type HomepageSectionConfig,
+} from "@/services/settings/homepage-cms.service";
 import { CourseCard } from "./CourseCard";
 import styles from "./CoursesSection.module.css";
 
@@ -35,24 +40,51 @@ const copy = {
   },
 } as const;
 
-export async function CoursesSection({ locale = "en" }: { locale?: SiteLocale }) {
+export async function CoursesSection({
+  locale = "en",
+  featuredConfig,
+  sectionConfig,
+}: {
+  locale?: SiteLocale;
+  featuredConfig?: HomepageCmsConfig["featuredCourses"];
+  sectionConfig?: HomepageSectionConfig;
+}) {
   const content = copy[locale];
   const allCourses = await getPublicCourses();
 
-  const blueprintFirst = [
-    ...allCourses.filter((c) => c.id.startsWith("bp-")),
-    ...allCourses.filter((c) => !c.id.startsWith("bp-")),
-  ];
+  const maxDesktop = sectionConfig?.maxItems || featuredConfig?.maxDesktop || 6;
+  const maxMobile = sectionConfig?.mobileMaxItems || featuredConfig?.maxMobile || 3;
+  const orderedIds = featuredConfig?.orderedCourseIds || [];
 
-  // Deduplicate by category so we show all 5 core blueprint programs plus additional offerings
-  const seen = new Set<string>();
-  const uniqueByCategory = blueprintFirst.filter((c) => {
-    if (seen.has(c.category)) return false;
-    seen.add(c.category);
-    return true;
-  });
+  let featuredCourses = allCourses;
+  if (orderedIds.length > 0) {
+    const byId = new Map(allCourses.map((c) => [c.id, c]));
+    const picked = orderedIds
+      .map((id) => byId.get(id))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+    if (picked.length > 0) {
+      featuredCourses = picked;
+    }
+  } else {
+    const blueprintFirst = [
+      ...allCourses.filter((c) => c.id.startsWith("bp-")),
+      ...allCourses.filter((c) => !c.id.startsWith("bp-")),
+    ];
+    const seen = new Set<string>();
+    const uniqueByCategory = blueprintFirst.filter((c) => {
+      if (seen.has(c.category)) return false;
+      seen.add(c.category);
+      return true;
+    });
+    const flagged = allCourses.filter((c) => c.featured);
+    featuredCourses = flagged.length >= 3 ? uniqueByCategory : allCourses;
+  }
 
-  const featuredCourses = uniqueByCategory.slice(0, 6);
+  const visibleCourses = featuredCourses.slice(0, maxDesktop);
+  const title = resolveCmsText(sectionConfig?.heading, locale, content.title);
+  const description = resolveCmsText(sectionConfig?.description, locale, content.description);
+  const ctaLabel = resolveCmsText(sectionConfig?.ctaLabel, locale, content.cta);
+  const ctaHref = sectionConfig?.ctaHref || "/courses";
 
   return (
     <Section className={styles.section}>
@@ -60,25 +92,39 @@ export async function CoursesSection({ locale = "en" }: { locale?: SiteLocale })
         <div className={styles.header}>
           <SectionTitle
             eyebrow={content.eyebrow}
-            title={content.title}
-            description={content.description}
+            title={title}
+            description={description}
             align="left"
           />
 
           <div className={styles.actions}>
             <p className={styles.note}>{content.note}</p>
-            <Button href="/courses" variant="secondary">
-              {content.cta}
+            <Button href={ctaHref} variant="secondary">
+              {ctaLabel}
               <ArrowRight size={18} />
             </Button>
           </div>
         </div>
 
         <div className={styles.grid}>
-          {featuredCourses.slice(0, 6).map((course) => (
-            <CourseCard key={course.id} course={course} locale={locale} />
+          {visibleCourses.map((course, idx) => (
+            <div
+              key={course.id}
+              className={idx >= maxMobile ? styles.desktopOnlyCard : undefined}
+            >
+              <CourseCard course={course} locale={locale} variant="compact" />
+            </div>
           ))}
         </div>
+
+        {visibleCourses.length > maxMobile ? (
+          <div className={styles.mobileViewAll}>
+            <Button href={ctaHref} variant="secondary">
+              {ctaLabel}
+              <ArrowRight size={18} />
+            </Button>
+          </div>
+        ) : null}
       </Container>
     </Section>
   );

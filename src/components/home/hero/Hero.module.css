@@ -427,32 +427,39 @@
   .container {
     width: min(100% - 24px, var(--max-width));
     min-height: auto;
-    padding: 18px 0 34px;
-    gap: 18px;
+    padding: 14px 0 24px;
+    gap: 14px;
+  }
+
+  .content {
+    padding-top: 6px;
   }
 
   .badge {
-    min-height: 38px;
-    padding: 0 14px;
-    font-size: 0.78rem;
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 0.74rem;
   }
 
   .title {
-    margin: 18px 0 0;
+    margin: 12px 0 0;
     max-width: 100%;
-    font-size: clamp(2.4rem, 11vw, 3.5rem);
-    letter-spacing: -0.035em;
+    font-size: clamp(1.75rem, 7.2vw, 2.35rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
   }
 
   .description {
-    margin: 18px 0 0;
+    margin: 12px 0 0;
     max-width: 100%;
-    font-size: 0.98rem;
-    line-height: 1.72;
+    font-size: 0.92rem;
+    line-height: 1.62;
   }
 
   .actions {
     flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
   }
 
   .miniHighlights,
@@ -463,18 +470,21 @@
   .primaryButton,
   .secondaryButton {
     width: 100%;
-    min-height: 58px;
-    padding: 0 22px;
+    min-height: 46px;
+    padding: 0 18px;
   }
 
   .trustRow {
     align-items: flex-start;
+    margin-top: 14px;
   }
 
   .visualFrame {
     width: 100%;
-    padding: 12px;
-    border-radius: 30px;
+    max-width: 340px;
+    margin-inline: auto;
+    padding: 8px;
+    border-radius: 20px;
   }
 
   .visual {
@@ -483,8 +493,8 @@
   }
 
   .visualFrame::before {
-    inset: -10px;
-    border-radius: 38px;
+    inset: -6px;
+    border-radius: 24px;
   }
 
   .visualFrame::after {
@@ -492,7 +502,7 @@
   }
 
   .heroImage {
-    border-radius: 22px;
+    border-radius: 14px;
   }
 
   .floatCardTop,

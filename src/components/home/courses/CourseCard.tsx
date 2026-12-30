@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Award, Clock3, Star, Users } from "lucide-react";
+import { ArrowRight, Award } from "lucide-react";
+import { CourseOutlineAccordion } from "@/components/courses/CourseOutlineAccordion";
 import type { Course } from "@/data/courses";
 import {
   resolveLocalizedInlineText,
@@ -15,35 +16,57 @@ import styles from "./CourseCard.module.css";
 type CourseCardProps = {
   course: Course;
   locale: SiteLocale;
+  variant?: "compact" | "full";
 };
 
 const labels = {
   en: {
-    popular: "Popular",
+    popular: "Featured",
+    enrollmentOpen: "Enrollment Open",
     free: "Free enrollment",
-    students: "students",
-    rating: "rating",
     certificate: "Certificate included",
     details: "Details",
     apply: "Apply",
+    level: "Level",
+    duration: "Duration",
+    classDuration: "Class",
+    schedule: "Schedule",
+    mode: "Mode",
+    audience: "Audience",
+    ageGroup: "Age Group",
+    prerequisites: "Prerequisites",
   },
   ur: {
-    popular: "مقبول",
+    popular: "نمایاں",
+    enrollmentOpen: "داخلہ جاری ہے",
     free: "مفت داخلہ",
-    students: "طلبہ",
-    rating: "ریٹنگ",
     certificate: "سرٹیفکیٹ شامل ہے",
     details: "تفصیل",
     apply: "داخلہ",
+    level: "سطح",
+    duration: "مدت",
+    classDuration: "کلاس وقت",
+    schedule: "شیڈول",
+    mode: "طریقہ",
+    audience: "طلبہ",
+    ageGroup: "عمر",
+    prerequisites: "شرائط",
   },
   ar: {
-    popular: "شائع",
+    popular: "مميز",
+    enrollmentOpen: "التسجيل مفتوح",
     free: "تسجيل مجاني",
-    students: "طالب",
-    rating: "تقييم",
     certificate: "الشهادة مشمولة",
     details: "التفاصيل",
     apply: "التسجيل",
+    level: "المستوى",
+    duration: "المدة",
+    classDuration: "الحصة",
+    schedule: "الجدول",
+    mode: "النمط",
+    audience: "الفئة",
+    ageGroup: "العمر",
+    prerequisites: "المتطلبات",
   },
 } as const;
 
@@ -110,7 +133,7 @@ function resolveText(
   return resolver(value, "en").trim() || String(value || "").trim();
 }
 
-export function CourseCard({ course, locale }: CourseCardProps) {
+export function CourseCard({ course, locale, variant = "compact" }: CourseCardProps) {
   const copy = labels[locale];
   const title =
     titleOverrides[course.slug]?.[locale] ||
@@ -121,7 +144,9 @@ export function CourseCard({ course, locale }: CourseCardProps) {
     locale,
     resolveLocalizedRichText
   );
-  const priceLabel = course.price === 0 ? copy.free : `$${course.price.toFixed(0)}`;
+  const enrollmentLabel =
+    course.structuredInfo?.enrollmentInfo?.trim() ||
+    (course.price === 0 ? copy.free : `$${course.price.toFixed(0)}`);
 
   const englishTitle = resolveText(course.title, "en", resolveLocalizedInlineText);
   const customWhatsappMessage = course.whatsappMessage
@@ -138,6 +163,30 @@ export function CourseCard({ course, locale }: CourseCardProps) {
         ? "التسجيل عبر واتساب"
         : "Enroll via WhatsApp";
 
+  const infoItems: Array<{ label: string; value: string }> = [
+    { label: copy.level, value: course.level },
+    ...(course.duration ? [{ label: copy.duration, value: course.duration }] : []),
+    ...(course.structuredInfo?.classDuration
+      ? [{ label: copy.classDuration, value: course.structuredInfo.classDuration }]
+      : []),
+    ...(course.structuredInfo?.daysPerWeek
+      ? [{ label: copy.schedule, value: course.structuredInfo.daysPerWeek }]
+      : []),
+    ...(course.structuredInfo?.learningMode
+      ? [{ label: copy.mode, value: course.structuredInfo.learningMode }]
+      : []),
+    ...(variant === "full" && course.structuredInfo?.audience
+      ? [{ label: copy.audience, value: course.structuredInfo.audience }]
+      : []),
+    ...(variant === "full" && course.structuredInfo?.ageGroup
+      ? [{ label: copy.ageGroup, value: course.structuredInfo.ageGroup }]
+      : []),
+    ...(variant === "full" && course.structuredInfo?.prerequisites
+      ? [{ label: copy.prerequisites, value: course.structuredInfo.prerequisites }]
+      : []),
+  ];
+  const visibleInfoItems = variant === "compact" ? infoItems.slice(0, 4) : infoItems;
+
   return (
     <article className={styles.card}>
       <div className={styles.imageWrap}>
@@ -153,7 +202,11 @@ export function CourseCard({ course, locale }: CourseCardProps) {
 
       <div className={styles.topRow}>
         <span className={styles.category}>{category}</span>
-        {course.isPopular ? <span className={styles.popular}>{copy.popular}</span> : null}
+        {course.featured ? (
+          <span className={styles.popular}>{copy.popular}</span>
+        ) : (
+          <span className={styles.statusTag}>{copy.enrollmentOpen}</span>
+        )}
       </div>
 
       <h3 className={styles.title}>{title}</h3>
@@ -164,24 +217,28 @@ export function CourseCard({ course, locale }: CourseCardProps) {
         <span>{resolveText(course.teacher.designation, locale, resolveLocalizedInlineText)}</span>
       </div>
 
-      <div className={styles.metaGrid}>
-        <span>
-          <Clock3 size={15} />
-          {course.duration}
-        </span>
-        <span>
-          <Users size={15} />
-          {course.students}+ {copy.students}
-        </span>
-        <span>
-          <Star size={15} />
-          {course.rating} {copy.rating}
-        </span>
-      </div>
+      {visibleInfoItems.length > 0 ? (
+        <dl className={styles.infoGrid}>
+          {visibleInfoItems.map((item) => (
+            <div key={item.label} className={styles.infoCell}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      <CourseOutlineAccordion
+        modules={course.curriculumModules}
+        fallbackItems={course.curriculum}
+        detailsHref={`/courses/${course.slug}`}
+        locale={locale}
+        compact={variant === "compact"}
+      />
 
       <div className={styles.footer}>
         <div>
-          <strong className={styles.price}>{priceLabel}</strong>
+          <strong className={styles.price}>{enrollmentLabel}</strong>
           <p className={styles.certificate}>
             <Award size={14} />
             {copy.certificate}

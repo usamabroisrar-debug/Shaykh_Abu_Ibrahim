@@ -1,6 +1,10 @@
 import { Container, Section, SectionTitle } from "@/components/shared";
 import { siteConfig } from "@/config/site";
 import type { SiteLocale } from "@/lib/locale";
+import {
+  resolveCmsText,
+  type HomepageSectionConfig,
+} from "@/services/settings/homepage-cms.service";
 import { AskQuestionForm } from "./AskQuestionForm";
 import styles from "./AskQuestionSection.module.css";
 
@@ -67,8 +71,16 @@ const copyByLocale = {
   },
 } as const;
 
-export function AskQuestionSection({ locale = "en" }: { locale?: SiteLocale }) {
+export function AskQuestionSection({
+  locale = "en",
+  sectionConfig,
+}: {
+  locale?: SiteLocale;
+  sectionConfig?: HomepageSectionConfig;
+}) {
   const copy = copyByLocale[locale];
+  const title = resolveCmsText(sectionConfig?.heading, locale, copy.title);
+  const description = resolveCmsText(sectionConfig?.description, locale, copy.description);
 
   return (
     <div id="ask-question">
@@ -77,8 +89,8 @@ export function AskQuestionSection({ locale = "en" }: { locale?: SiteLocale }) {
           <div className={styles.infoCard}>
             <SectionTitle
               eyebrow={copy.eyebrow}
-              title={copy.title}
-              description={copy.description}
+              title={title}
+              description={description}
               align="left"
             />
 

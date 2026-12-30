@@ -36,11 +36,90 @@ export async function CourseDetailPage({ slug, locale = "en" }: CourseDetailPage
     notFound();
   }
 
-  const relatedCourses = (await getPublicCourses())
+  const relatedBooksOrCourses = (await getPublicCourses())
     .filter((item) => item.featured)
     .filter((item) => item.slug !== course.slug)
     .slice(0, 3);
-  const curriculum = resolveLocalizedLines(course.rawContent || course.curriculum.join("\n"), locale);
+  const relatedCourses = relatedBooksOrCourses;
+  const curriculumLines = resolveLocalizedLines(course.rawContent || course.curriculum.join("\n"), locale);
+  const modules =
+    course.curriculumModules && course.curriculumModules.length > 0
+      ? course.curriculumModules
+      : [
+          {
+            id: "default-module",
+            title:
+              locale === "ur"
+                ? "اہم تعلیمی موضوعات"
+                : locale === "ar"
+                  ? "المحاور التعليمية الأساسية"
+                  : "Core Study Topics",
+            topics: curriculumLines,
+          },
+        ];
+
+  const infoGridItems: Array<{ label: string; value: string }> = [
+    {
+      label: locale === "ur" ? "سطح" : locale === "ar" ? "المستوى" : "Learning Level",
+      value: course.level,
+    },
+    ...(course.duration
+      ? [
+          {
+            label: locale === "ur" ? "کورس مدت" : locale === "ar" ? "مدة الدورة" : "Course Duration",
+            value: course.duration,
+          },
+        ]
+      : []),
+    ...(course.structuredInfo?.classDuration
+      ? [
+          {
+            label: locale === "ur" ? "کلاس دورانیہ" : locale === "ar" ? "مدة الحصة" : "Class Duration",
+            value: course.structuredInfo.classDuration,
+          },
+        ]
+      : []),
+    ...(course.structuredInfo?.daysPerWeek
+      ? [
+          {
+            label: locale === "ur" ? "ہفتہ وار کلاسز" : locale === "ar" ? "أيام الأسبوع" : "Days / Week",
+            value: course.structuredInfo.daysPerWeek,
+          },
+        ]
+      : []),
+    ...(course.structuredInfo?.learningMode
+      ? [
+          {
+            label: locale === "ur" ? "طریقہ تعلیم" : locale === "ar" ? "نمط التعلم" : "Learning Mode",
+            value: course.structuredInfo.learningMode,
+          },
+        ]
+      : []),
+    ...(course.structuredInfo?.audience
+      ? [
+          {
+            label: locale === "ur" ? "موزوں طلبہ" : locale === "ar" ? "الفئة المستهدفة" : "Audience",
+            value: course.structuredInfo.audience,
+          },
+        ]
+      : []),
+    ...(course.structuredInfo?.ageGroup
+      ? [
+          {
+            label: locale === "ur" ? "عمر" : locale === "ar" ? "الفئة العمرية" : "Age Group",
+            value: course.structuredInfo.ageGroup,
+          },
+        ]
+      : []),
+    ...(course.structuredInfo?.enrollmentInfo
+      ? [
+          {
+            label: locale === "ur" ? "داخلہ" : locale === "ar" ? "التسجيل" : "Enrollment",
+            value: course.structuredInfo.enrollmentInfo,
+          },
+        ]
+      : []),
+  ];
   const copy = {
     en: {
       back: "Back To Courses",
@@ -211,17 +290,46 @@ export async function CourseDetailPage({ slug, locale = "en" }: CourseDetailPage
 
       <Section variant="white">
         <Container className={styles.contentGrid}>
-          <div>
+          <div id="curriculum">
             <SectionTitle
               eyebrow={copy.curriculumEyebrow}
               title={copy.curriculumTitle}
               description={copy.curriculumDescription}
               align="left"
             />
-            <div className={styles.listGrid}>
-              {curriculum.map((item) => (
-                <div key={item} className={styles.listItem}>
-                  {item}
+
+            {infoGridItems.length > 0 ? (
+              <dl className={styles.detailInfoGrid}>
+                {infoGridItems.map((item) => (
+                  <div key={item.label} className={styles.detailInfoCard}>
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+
+            <div className={styles.moduleGrid}>
+              {modules.map((mod, idx) => (
+                <div key={mod.id || idx} className={styles.moduleCard}>
+                  <div className={styles.moduleHeader}>
+                    <span className={styles.moduleBadge}>
+                      {locale === "ur"
+                        ? `ماڈیول ${idx + 1}`
+                        : locale === "ar"
+                          ? `الوحدة ${idx + 1}`
+                          : `Module ${idx + 1}`}
+                    </span>
+                    <h3>{mod.title}</h3>
+                  </div>
+                  {mod.description ? (
+                    <p className={styles.moduleDescription}>{mod.description}</p>
+                  ) : null}
+                  <ul className={styles.moduleTopics}>
+                    {mod.topics.map((topic, tIdx) => (
+                      <li key={`${mod.id}-${tIdx}`}>{topic}</li>
+                    ))}
+                  </ul>
                 </div>
               ))}
             </div>

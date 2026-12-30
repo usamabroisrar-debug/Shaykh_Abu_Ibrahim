@@ -8,6 +8,10 @@ import {
   getPublishedBlogs,
   type PublicBlogPost,
 } from "@/services/blog/blog.service";
+import {
+  resolveCmsText,
+  type HomepageSectionConfig,
+} from "@/services/settings/homepage-cms.service";
 import styles from "./LatestArticlesSection.module.css";
 
 const categoryImageMap: Record<string, string> = {
@@ -121,11 +125,20 @@ const copyByLocale: Record<
 
 export async function LatestArticlesSection({
   locale = "en",
+  maxItems = 3,
+  sectionConfig,
 }: {
   locale?: SiteLocale;
+  maxItems?: number;
+  sectionConfig?: HomepageSectionConfig;
 }) {
   const blogs = await getPublishedBlogs();
   const copy = copyByLocale[locale] ?? copyByLocale.en;
+  const limit = sectionConfig?.maxItems || maxItems || 3;
+  const title = resolveCmsText(sectionConfig?.heading, locale, copy.title);
+  const description = resolveCmsText(sectionConfig?.description, locale, copy.description);
+  const allLabel = resolveCmsText(sectionConfig?.ctaLabel, locale, copy.allLabel);
+  const allHref = sectionConfig?.ctaHref || copy.allHref;
 
   const filteredPosts = blogs
     .filter((post) => {
@@ -133,7 +146,7 @@ export async function LatestArticlesSection({
       if (locale === "ar") return hasArabic(post);
       return hasEnglish(post);
     })
-    .slice(0, 3);
+    .slice(0, limit);
 
   return (
     <Section variant="white">
@@ -145,12 +158,12 @@ export async function LatestArticlesSection({
           <div className={styles.groupHeader}>
             <SectionTitle
               eyebrow={copy.eyebrow}
-              title={copy.title}
-              description={copy.description}
+              title={title}
+              description={description}
               align="left"
             />
-            <Button href={copy.allHref} variant="secondary">
-              {copy.allLabel}
+            <Button href={allHref} variant="secondary">
+              {allLabel}
               <ArrowRight size={16} />
             </Button>
           </div>

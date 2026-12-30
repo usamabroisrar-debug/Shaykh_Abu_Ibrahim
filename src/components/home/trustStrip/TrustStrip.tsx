@@ -1,6 +1,11 @@
-import { BookOpenCheck, Globe2, GraduationCap, Users } from "lucide-react";
+import { Award, BookOpenCheck, Clock3, Globe2, GraduationCap, Users } from "lucide-react";
 import { Container } from "@/components/shared";
 import type { SiteLocale } from "@/lib/locale";
+import {
+  resolveCmsText,
+  type HomepageCmsConfig,
+  type HomepageHighlightItem,
+} from "@/services/settings/homepage-cms.service";
 import styles from "./TrustStrip.module.css";
 
 const trustCopy: Record<
@@ -75,7 +80,7 @@ const trustCopy: Record<
   ],
 };
 
-function renderIcon(kind: "scholar" | "live" | "bilingual" | "structured") {
+function renderIcon(kind: HomepageHighlightItem["icon"]) {
   switch (kind) {
     case "scholar":
       return <BookOpenCheck size={20} />;
@@ -85,11 +90,28 @@ function renderIcon(kind: "scholar" | "live" | "bilingual" | "structured") {
       return <Globe2 size={20} />;
     case "structured":
       return <GraduationCap size={20} />;
+    case "award":
+      return <Award size={20} />;
+    case "clock":
+      return <Clock3 size={20} />;
   }
 }
 
-export function TrustStrip({ locale = "en" }: { locale?: SiteLocale }) {
-  const items = trustCopy[locale] ?? trustCopy.en;
+export function TrustStrip({
+  locale = "en",
+  highlights,
+}: {
+  locale?: SiteLocale;
+  highlights?: HomepageCmsConfig["highlights"];
+}) {
+  const cmsItems = (highlights || []).filter((item) => item.enabled !== false);
+  const items = cmsItems.length
+    ? cmsItems.map((item) => ({
+        title: resolveCmsText(item.title, locale),
+        detail: resolveCmsText(item.description, locale),
+        icon: item.icon || ("scholar" as const),
+      }))
+    : trustCopy[locale] ?? trustCopy.en;
   const isRtl = locale === "ur" || locale === "ar";
 
   return (
