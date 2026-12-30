@@ -1,5 +1,10 @@
 .classroomShell {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
   background:
     radial-gradient(circle at 12% 0%, rgba(234, 179, 8, 0.16), transparent 28%),
     linear-gradient(135deg, #02161d 0%, #053f34 55%, #071827 100%);
@@ -8,31 +13,33 @@
 
 .classroomHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: clamp(18px, 3vw, 30px);
+  gap: 12px 18px;
+  padding: max(14px, env(safe-area-inset-top)) clamp(14px, 3vw, 28px) 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .classroomHeader span {
   color: #facc15;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 900;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .classroomHeader h1 {
-  margin-top: 6px;
+  margin-top: 4px;
   color: #ffffff;
-  font-size: clamp(1.6rem, 3vw, 3rem);
-  line-height: 1.05;
+  font-size: clamp(1.2rem, 2.6vw, 2.4rem);
+  line-height: 1.1;
 }
 
 .classroomHeader p {
-  margin-top: 8px;
-  color: rgba(255, 255, 255, 0.7);
+  margin-top: 4px;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.9rem;
   font-weight: 700;
 }
 
@@ -50,11 +57,106 @@
 }
 
 .livekitRoom {
-  height: calc(100vh - 122px);
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
   --lk-bg: transparent;
   --lk-fg: #ffffff;
   --lk-accent-fg: #111827;
   --lk-accent-bg: #facc15;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.secondaryBtn {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+}
+
+.dangerBtn {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+.badgePill {
+  display: inline-flex;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #facc15;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.preJoinCard {
+  width: min(100%, 480px);
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(2, 22, 29, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: left;
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggleRow input {
+  width: 18px;
+  height: 18px;
+  accent-color: #facc15;
+}
+
+.noteBox {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hintText {
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (max-width: 640px) {
+  .classroomHeader {
+    align-items: flex-start;
+  }
+
+  .headerActions {
+    width: 100%;
+  }
+
+  .classroomHeader button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 .statePanel {

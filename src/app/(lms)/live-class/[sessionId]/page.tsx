@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { LiveClassRoom } from "@/components/lms/LiveClassRoom";
+import { LiveClassRoomLoader } from "@/components/lms/LiveClassRoomLoader";
 import { auth, getDashboardPath } from "@/lib/auth";
 import { buildMetadata } from "@/lib/metadata";
 import { authorizeLiveClassJoin } from "@/services/live-class/live-class.service";
@@ -34,10 +34,14 @@ export default async function LiveClassPage({
   }
 
   return (
-    <LiveClassRoom
+    <LiveClassRoomLoader
       sessionId={liveClass.id}
       fallbackTitle={liveClass.title}
       fallbackCourse={liveClass.course.title}
+      userRole={session.user.role}
+      startsAtIso={liveClass.startsAt.toISOString()}
+      durationMinutes={liveClass.durationMinutes || 60}
+      joinNote={liveClass.joinNote}
     />
   );
 }

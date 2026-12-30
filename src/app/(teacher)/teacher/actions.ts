@@ -9,6 +9,16 @@ import {
   createLiveClassSession,
   updateLiveClassSession,
 } from "@/services/live-class/live-class.service";
+import {
+  cancelLiveClassNotifications,
+  scheduleLiveClassNotifications,
+} from "@/services/live-class/live-class-notifications.service";
+import {
+  normalizeLiveClassDuration,
+  normalizeLiveClassStatus,
+  parseLiveClassDateInput,
+  parseTimezoneOffsetMinutes,
+} from "@/lib/live-class-validation";
 import { normalizeSlug } from "@/utils/slug";
 
 function cleanValue(value: FormDataEntryValue | null) {
@@ -269,11 +279,17 @@ export async function createTeacherLiveClassAction(formData: FormData) {
   const courseId = cleanValue(formData.get("courseId"));
   const title = cleanValue(formData.get("title"));
   const startsAtValue = cleanValue(formData.get("startsAt"));
-  const durationMinutes = Number(formData.get("durationMinutes") || 60);
+  const timezoneOffsetMinutes = parseTimezoneOffsetMinutes(
+    formData.get("timezoneOffsetMinutes")
+  );
+  const startsAt = parseLiveClassDateInput(startsAtValue, timezoneOffsetMinutes);
+  const durationMinutes = normalizeLiveClassDuration(formData.get("durationMinutes"));
 
-  if (!courseId || !title || !startsAtValue) {
+  if (!courseId || !title || !startsAt || durationMinutes === null) {
     redirect("/teacher?error=live-class-create-failed");
   }
+
+  let createdSessionId = "";
 
   try {
     const course = await prisma.course.findFirst({
@@ -288,16 +304,21 @@ export async function createTeacherLiveClassAction(formData: FormData) {
       throw new Error("Course not assigned to teacher.");
     }
 
-    await createLiveClassSession({
+    const created = await createLiveClassSession({
       title,
       courseId,
       teacherId: user.id,
-      startsAt: new Date(startsAtValue),
-      durationMinutes: Number.isFinite(durationMinutes) ? durationMinutes : 60,
+      startsAt,
+      durationMinutes,
       joinNote: cleanValue(formData.get("joinNote")),
     });
+    createdSessionId = created.id;
   } catch {
     redirect("/teacher?error=live-class-create-failed");
+  }
+
+  if (createdSessionId) {
+    await scheduleLiveClassNotifications(createdSessionId).catch(() => null);
   }
 
   revalidatePath("/teacher", "page");
@@ -308,17 +329,15 @@ export async function createTeacherLiveClassAction(formData: FormData) {
 export async function updateTeacherLiveClassAction(formData: FormData) {
   const user = await requireTeacherAccess();
   const sessionId = cleanValue(formData.get("sessionId"));
-  const status = cleanValue(formData.get("status")) as
-    | "SCHEDULED"
-    | "LIVE"
-    | "COMPLETED"
-    | "CANCELLED"
-    | "";
+  const rawStatus = cleanValue(formData.get("status"));
+  const status = normalizeLiveClassStatus(rawStatus);
   const recordingUrl = cleanValue(formData.get("recordingUrl"));
 
-  if (!sessionId || (!status && !recordingUrl)) {
+  if (!sessionId || (rawStatus && !status) || (!status && !recordingUrl)) {
     redirect("/teacher?error=live-class-update-failed");
   }
+
+  let shouldCancel = false;
 
   try {
     const liveClass = await prisma.liveClassSession.findFirst({
@@ -328,6 +347,7 @@ export async function updateTeacherLiveClassAction(formData: FormData) {
       },
       select: {
         id: true,
+        status: true,
       },
     });
 
@@ -341,8 +361,21 @@ export async function updateTeacherLiveClassAction(formData: FormData) {
       recordingUrl: recordingUrl || undefined,
       endedAt: status === "COMPLETED" ? new Date() : undefined,
     });
+
+    if (
+      (status === "CANCELLED" || status === "COMPLETED") &&
+      liveClass.status !== status
+    ) {
+      shouldCancel = true;
+    }
   } catch {
     redirect("/teacher?error=live-class-update-failed");
+  }
+
+  if (shouldCancel) {
+    await cancelLiveClassNotifications(sessionId, {
+      notifyCancelled: status === "CANCELLED",
+    }).catch(() => null);
   }
 
   revalidatePath("/teacher", "page");

@@ -24,6 +24,9 @@ import {
   Users,
 } from "lucide-react";
 import { SignOutButton } from "@/components/auth/SignOutButton";
+import { LiveClassJoinButton } from "@/components/lms/LiveClassJoinButton";
+import { LocalDateTime } from "@/components/lms/LocalDateTime";
+import { TimezoneOffsetInput } from "@/components/lms/TimezoneOffsetInput";
 import { ActionForm } from "@/components/shared";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { auth, getDashboardPath } from "@/lib/auth";
@@ -366,6 +369,7 @@ export default async function TeacherDashboardPage() {
                   <details className={styles.courseTools}>
                     <summary>Schedule live class</summary>
                     <ActionForm action={createTeacherLiveClassAction} className={styles.stackForm}>
+                      <TimezoneOffsetInput />
                       <input type="hidden" name="courseId" value={course.id} />
                       <input name="title" placeholder="Live class title" required />
                       <input name="startsAt" type="datetime-local" required />
@@ -410,8 +414,17 @@ export default async function TeacherDashboardPage() {
                   <article key={item.id} className={styles.compactItem}>
                     <strong>{item.title}</strong>
                     <span>{item.course?.title || "Course"}</span>
-                    <span>{formatDate(item.startsAt)}</span>
+                    <span>
+                      <LocalDateTime
+                        iso={item.startsAt ? new Date(item.startsAt).toISOString() : ""}
+                        durationMinutes={item.durationMinutes || 60}
+                        showCountdown
+                      />
+                    </span>
                     <span className={styles.status}>{item.status || "SCHEDULED"}</span>
+                    {item.status !== "CANCELLED" && item.status !== "COMPLETED" ? (
+                      <LiveClassJoinButton sessionId={item.id} />
+                    ) : null}
                     <ActionForm action={updateTeacherLiveClassAction} className={styles.stackForm}>
                       <input type="hidden" name="sessionId" value={item.id} />
                       <select name="status" defaultValue={item.status || "SCHEDULED"}>

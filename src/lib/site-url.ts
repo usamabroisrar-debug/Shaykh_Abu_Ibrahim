@@ -3,6 +3,16 @@ function trimTrailingSlash(value: string) {
 }
 
 export function getSiteUrl() {
+  if (process.env.VERCEL_ENV === "preview") {
+    const previewUrl = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+    if (previewUrl) {
+      const normalized = previewUrl.startsWith("http")
+        ? previewUrl
+        : `https://${previewUrl}`;
+      return trimTrailingSlash(normalized);
+    }
+  }
+
   const explicitUrl =
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXTAUTH_URL ||

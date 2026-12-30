@@ -34,6 +34,8 @@ import { CoursesWorkspace } from "@/components/admin/CoursesWorkspace";
 import { HomepageWorkspace } from "@/components/admin/HomepageWorkspace";
 import { UserDeleteButton } from "@/components/admin/UserDeleteButton";
 import { SignOutButton } from "@/components/auth/SignOutButton";
+import { LiveClassJoinButton } from "@/components/lms/LiveClassJoinButton";
+import { TimezoneOffsetInput } from "@/components/lms/TimezoneOffsetInput";
 import {
   resolveLocalizedInlineText,
   resolveLocalizedRichText,
@@ -533,6 +535,11 @@ function getStatusMessage(
       return { tone: "error", text: "Payment could not be saved. Check email, amount, and reference." };
     case "live-class-create-failed":
       return { tone: "error", text: "Live class could not be scheduled. Check course, teacher, and start time." };
+    case "live-class-conflict":
+      return {
+        tone: "error",
+        text: "This teacher already has another scheduled or live class overlapping that time window.",
+      };
     case "live-class-update-failed":
       return { tone: "error", text: "Live class could not be updated." };
     case "media-create-failed":
@@ -1426,6 +1433,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
             </div>
             <form action={createLiveClassAction} className={styles.adminForm}>
               <input type="hidden" name="view" value="live-classes" />
+              <TimezoneOffsetInput />
               <label className={styles.field}>
                 <span>Session title</span>
                 <input type="text" name="title" placeholder="Tajweed Live Class" required />
@@ -1447,6 +1455,11 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                     <option key={t.id} value={t.id}>{t.name || t.email}</option>
                   ))}
                 </select>
+                {!teacherUsers.length ? (
+                  <small className={styles.metaLine}>
+                    No teacher accounts found yet. Add or approve a teacher in the Teachers tab.
+                  </small>
+                ) : null}
               </label>
               <div className={styles.formSplit}>
                 <label className={styles.field}>
@@ -1455,9 +1468,13 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                 </label>
                 <label className={styles.field}>
                   <span>Duration (min)</span>
-                  <input type="number" name="durationMinutes" defaultValue={60} min={15} />
+                  <input type="number" name="durationMinutes" defaultValue={60} min={15} max={360} />
                 </label>
               </div>
+              <label className={styles.field}>
+                <span>Join note (optional)</span>
+                <textarea name="joinNote" rows={2} placeholder="Bring notebook and mushaf." />
+              </label>
               <button type="submit" className={styles.primaryAction}>Schedule session</button>
             </form>
           </article>
@@ -1477,21 +1494,44 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                       <div>
                         <strong>{item.title}</strong>
                         <small className={styles.metaLine}>
-                          {item.course?.title || "Course"} • {item.teacher?.name || item.teacher?.email || "Teacher"}
+                          {item.course?.title || "Course"} • {item.teacher?.name || item.teacher?.email || "Teacher"} • {formatDate(item.startsAt, locale, copy.meta.recent)} • {item.durationMinutes || 60} min
                         </small>
                       </div>
                       <span className={styles.statusPill}>{item.status || "SCHEDULED"}</span>
                     </div>
-                    <form action={updateLiveClassAction} className={styles.inlineAction}>
+                    {item.status !== "CANCELLED" && item.status !== "COMPLETED" ? (
+                      <div className={styles.inlineAction}>
+                        <LiveClassJoinButton sessionId={item.id} />
+                      </div>
+                    ) : null}
+                    <form action={updateLiveClassAction} className={styles.adminForm}>
                       <input type="hidden" name="view" value="live-classes" />
                       <input type="hidden" name="sessionId" value={item.id} />
-                      <select name="status" defaultValue={item.status || "SCHEDULED"}>
-                        <option value="SCHEDULED">SCHEDULED</option>
-                        <option value="LIVE">LIVE</option>
-                        <option value="COMPLETED">COMPLETED</option>
-                        <option value="CANCELLED">CANCELLED</option>
-                      </select>
-                      <button type="submit" className={styles.miniButton}>Update</button>
+                      <TimezoneOffsetInput />
+                      <div className={styles.formSplit}>
+                        <label className={styles.field}>
+                          <span>Status</span>
+                          <select name="status" defaultValue={item.status || "SCHEDULED"}>
+                            <option value="SCHEDULED">SCHEDULED</option>
+                            <option value="LIVE">LIVE</option>
+                            <option value="COMPLETED">COMPLETED</option>
+                            <option value="CANCELLED">CANCELLED</option>
+                          </select>
+                        </label>
+                        <label className={styles.field}>
+                          <span>Reschedule (optional)</span>
+                          <input type="datetime-local" name="startsAt" />
+                        </label>
+                      </div>
+                      <div className={styles.inlineAction}>
+                        <input
+                          name="recordingUrl"
+                          type="url"
+                          defaultValue={item.recordingUrl || ""}
+                          placeholder="Recording URL (optional)"
+                        />
+                        <button type="submit" className={styles.miniButton}>Update</button>
+                      </div>
                     </form>
                   </div>
                 ))
@@ -1889,6 +1929,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
             </div>
             <form action={createLiveClassAction} className={styles.adminForm}>
               <input type="hidden" name="view" value="operations" />
+              <TimezoneOffsetInput />
               <label className={styles.field}>
                 <span>Class title</span>
                 <input name="title" placeholder="Qaida live revision" required />
@@ -1961,6 +2002,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
                       <small>{formatDate(item.startsAt, locale, copy.meta.recent)}</small>
                     </div>
                     <form action={updateLiveClassAction} className={styles.adminForm}>
+                      <input type="hidden" name="view" value="operations" />
                       <input type="hidden" name="sessionId" value={item.id} />
                       <div className={styles.formSplit}>
                         <label className={styles.field}>

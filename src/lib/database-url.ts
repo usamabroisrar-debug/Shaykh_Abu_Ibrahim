@@ -28,6 +28,10 @@ export function normalizeDatabaseUrl(value?: string) {
 }
 
 export function getDatabaseUrl() {
+  if (process.env.VERCEL_ENV === "preview" && process.env.DATABASE_URL) {
+    return normalizeDatabaseUrl(process.env.DATABASE_URL);
+  }
+
   return (
     normalizeDatabaseUrl(process.env.POSTGRES_URL_NON_POOLING) ||
     normalizeDatabaseUrl(process.env.DATABASE_URL_UNPOOLED) ||

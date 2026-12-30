@@ -31,6 +31,16 @@ import {
   updateLiveClassSession,
 } from "@/services/live-class/live-class.service";
 import {
+  cancelLiveClassNotifications,
+  scheduleLiveClassNotifications,
+} from "@/services/live-class/live-class-notifications.service";
+import {
+  normalizeLiveClassDuration,
+  normalizeLiveClassStatus,
+  parseLiveClassDateInput,
+  parseTimezoneOffsetMinutes,
+} from "@/lib/live-class-validation";
+import {
   createAdminBlog,
   deleteAdminBlog,
   updateAdminBlog,
@@ -1283,35 +1293,103 @@ export async function createPaymentAction(formData: FormData) {
 
 export async function createLiveClassAction(formData: FormData) {
   await requireFullAdminAccess();
-  const view = "operations";
+  const requestedView = cleanValue(formData.get("view"));
+  const view = requestedView === "operations" ? "operations" : "live-classes";
   const title = cleanValue(formData.get("title"));
   const courseId = cleanValue(formData.get("courseId"));
   const lessonId = cleanValue(formData.get("lessonId"));
   const teacherId = cleanValue(formData.get("teacherId"));
   const startsAtValue = cleanValue(formData.get("startsAt"));
-  const durationMinutes = Number(formData.get("durationMinutes") || 60);
+  const timezoneOffsetMinutes = parseTimezoneOffsetMinutes(
+    formData.get("timezoneOffsetMinutes")
+  );
+  const startsAt = parseLiveClassDateInput(startsAtValue, timezoneOffsetMinutes);
+  const durationMinutes = normalizeLiveClassDuration(formData.get("durationMinutes"));
+  const status = normalizeLiveClassStatus(formData.get("status"), "SCHEDULED");
 
-  if (!title || !courseId || !teacherId || !startsAtValue) {
+  if (!title || !courseId || !teacherId || !startsAt || durationMinutes === null || !status) {
     redirect(buildAdminRedirect("error=live-class-create-failed", view));
   }
 
+  let createdSessionId = "";
+
   try {
-    await createLiveClassSession({
+    const [course, teacher] = await Promise.all([
+      prisma.course.findUnique({ where: { id: courseId }, select: { id: true } }),
+      prisma.user.findFirst({
+        where: {
+          id: teacherId,
+          role: { in: ["TEACHER", "ADMIN", "SUPER_ADMIN", "EDITOR"] },
+        },
+        select: { id: true },
+      }),
+    ]);
+
+    if (!course || !teacher) {
+      redirect(buildAdminRedirect("error=live-class-create-failed", view));
+    }
+
+    if (lessonId) {
+      const lesson = await prisma.lesson.findFirst({
+        where: { id: lessonId, courseId },
+        select: { id: true },
+      });
+      if (!lesson) {
+        redirect(buildAdminRedirect("error=live-class-create-failed", view));
+      }
+    }
+
+    const candidateEnd = new Date(startsAt.getTime() + durationMinutes * 60_000);
+    const existingTeacherSessions = await prisma.liveClassSession.findMany({
+      where: {
+        teacherId,
+        status: { in: ["SCHEDULED", "LIVE"] },
+        startsAt: {
+          gte: new Date(startsAt.getTime() - 6 * 60 * 60_000),
+          lt: candidateEnd,
+        },
+      },
+      select: { id: true, startsAt: true, durationMinutes: true },
+    });
+
+    const hasConflict = existingTeacherSessions.some((item) => {
+      const itemStart = item.startsAt.getTime();
+      const itemEnd = itemStart + (item.durationMinutes || 60) * 60_000;
+      return startsAt.getTime() < itemEnd && candidateEnd.getTime() > itemStart;
+    });
+
+    if (hasConflict) {
+      redirect(buildAdminRedirect("error=live-class-conflict", view));
+    }
+
+    const created = await createLiveClassSession({
       title,
       courseId,
       lessonId,
       teacherId,
-      startsAt: new Date(startsAtValue),
-      durationMinutes: Number.isFinite(durationMinutes) ? durationMinutes : 60,
+      startsAt,
+      durationMinutes,
       joinNote: cleanValue(formData.get("joinNote")),
-      status: cleanValue(formData.get("status")) as
-        | "SCHEDULED"
-        | "LIVE"
-        | "COMPLETED"
-        | "CANCELLED",
+      status,
     });
-  } catch {
+    createdSessionId = created.id;
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) {
+      throw error;
+    }
+    console.error(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        scope: "admin-live-class",
+        event: "create_failed",
+        message: error instanceof Error ? error.message : "unknown_error",
+      })
+    );
     redirect(buildAdminRedirect("error=live-class-create-failed", view));
+  }
+
+  if (createdSessionId) {
+    await scheduleLiveClassNotifications(createdSessionId).catch(() => null);
   }
 
   revalidatePath("/admin");
@@ -1322,29 +1400,95 @@ export async function createLiveClassAction(formData: FormData) {
 
 export async function updateLiveClassAction(formData: FormData) {
   await requireFullAdminAccess();
-  const view = "operations";
+  const requestedView = cleanValue(formData.get("view"));
+  const view = requestedView === "operations" ? "operations" : "live-classes";
   const sessionId = cleanValue(formData.get("sessionId"));
-  const status = cleanValue(formData.get("status")) as
-    | "SCHEDULED"
-    | "LIVE"
-    | "COMPLETED"
-    | "CANCELLED"
-    | "";
+  const status = normalizeLiveClassStatus(formData.get("status"));
+  const rawStatus = cleanValue(formData.get("status"));
   const recordingUrl = cleanValue(formData.get("recordingUrl"));
+  const title = cleanValue(formData.get("title"));
+  const joinNote = formData.get("joinNote");
+  const startsAtRaw = cleanValue(formData.get("startsAt"));
+  const timezoneOffsetMinutes = parseTimezoneOffsetMinutes(
+    formData.get("timezoneOffsetMinutes")
+  );
+  const parsedStartsAt = startsAtRaw
+    ? parseLiveClassDateInput(startsAtRaw, timezoneOffsetMinutes)
+    : null;
+  const rawDuration = formData.get("durationMinutes");
+  const durationMinutes =
+    rawDuration !== null && rawDuration !== ""
+      ? normalizeLiveClassDuration(rawDuration)
+      : null;
 
-  if (!sessionId || (!status && !recordingUrl) || (recordingUrl && !isSafeUrl(recordingUrl))) {
+  if (
+    !sessionId ||
+    (rawStatus && !status) ||
+    (startsAtRaw && !parsedStartsAt) ||
+    (rawDuration !== null && rawDuration !== "" && durationMinutes === null) ||
+    (!status && !recordingUrl && !title && !parsedStartsAt && durationMinutes === null && joinNote === null) ||
+    (recordingUrl && !isSafeUrl(recordingUrl))
+  ) {
     redirect(buildAdminRedirect("error=live-class-update-failed", view));
   }
 
+  let shouldReschedule = false;
+  let shouldCancel = false;
+
   try {
-    await updateLiveClassSession({
-      sessionId,
-      status: status || undefined,
-      recordingUrl: recordingUrl || undefined,
-      endedAt: status === "COMPLETED" ? new Date() : undefined,
+    const existing = await prisma.liveClassSession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, startsAt: true, status: true },
     });
-  } catch {
+
+    if (!existing) {
+      redirect(buildAdminRedirect("error=live-class-update-failed", view));
+    }
+
+    if (title || parsedStartsAt || durationMinutes !== null || joinNote !== null) {
+      await prisma.liveClassSession.update({
+        where: { id: sessionId },
+        data: {
+          title: title || undefined,
+          startsAt: parsedStartsAt || undefined,
+          durationMinutes: durationMinutes ?? undefined,
+          joinNote:
+            typeof joinNote === "string" ? cleanValue(joinNote) || null : undefined,
+        },
+      });
+    }
+
+    if (status || recordingUrl) {
+      await updateLiveClassSession({
+        sessionId,
+        status: status || undefined,
+        recordingUrl: recordingUrl || undefined,
+        endedAt: status === "COMPLETED" ? new Date() : undefined,
+      });
+    }
+
+    const nextStatus = status || existing.status;
+    if (nextStatus === "CANCELLED" || nextStatus === "COMPLETED") {
+      shouldCancel = existing.status !== nextStatus || Boolean(parsedStartsAt);
+    } else if (
+      parsedStartsAt &&
+      parsedStartsAt.getTime() !== existing.startsAt.getTime()
+    ) {
+      shouldReschedule = true;
+    }
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) {
+      throw error;
+    }
     redirect(buildAdminRedirect("error=live-class-update-failed", view));
+  }
+
+  if (shouldCancel) {
+    await cancelLiveClassNotifications(sessionId, {
+      notifyCancelled: status === "CANCELLED",
+    }).catch(() => null);
+  } else if (shouldReschedule) {
+    await scheduleLiveClassNotifications(sessionId).catch(() => null);
   }
 
   revalidatePath("/admin");

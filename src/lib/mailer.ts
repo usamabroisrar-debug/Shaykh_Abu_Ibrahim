@@ -247,3 +247,140 @@ export async function sendAdminOtpEmail(input: {
     return { delivered: false, reason: "SMTP_DELIVERY_FAILED" };
   }
 }
+
+export async function sendLiveClassNotificationEmail(input: {
+  to: string;
+  recipientName?: string | null;
+  subject: string;
+  headline: string;
+  intro: string;
+  classTitle: string;
+  courseTitle: string;
+  startsAtLabel: string;
+  durationMinutes: number;
+  joinUrl: string;
+  joinNote?: string | null;
+  ctaLabel?: string;
+}): Promise<{
+  delivered: boolean;
+  provider?: "resend" | "smtp";
+  reason?: "NOT_CONFIGURED" | "DELIVERY_FAILED";
+}> {
+  const recipient = input.to.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || /[\r\n]/.test(recipient)) {
+    return { delivered: false, reason: "DELIVERY_FAILED" };
+  }
+
+  const safeName = escapeHtml(input.recipientName?.trim() || "Assalamu Alaikum");
+  const safeHeadline = escapeHtml(input.headline);
+  const safeIntro = escapeHtml(input.intro);
+  const safeClassTitle = escapeHtml(input.classTitle);
+  const safeCourseTitle = escapeHtml(input.courseTitle);
+  const safeStartsAt = escapeHtml(input.startsAtLabel);
+  const safeJoinUrl = escapeHtml(input.joinUrl);
+  const safeNote = input.joinNote?.trim() ? escapeHtml(input.joinNote.trim()) : "";
+  const safeCta = escapeHtml(input.ctaLabel?.trim() || "Join Live Classroom");
+
+  const html = `
+    <div style="background:#faf9f4;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#111827;">
+      <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;">
+        <div style="background:#064e3b;padding:18px 24px;color:#ffffff;">
+          <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#f3d27a;font-weight:700;">
+            Live Classroom Notification
+          </div>
+          <h1 style="margin:6px 0 0;font-size:18px;font-weight:700;">
+            ${safeHeadline}
+          </h1>
+        </div>
+        <div style="padding:24px;line-height:1.6;">
+          <p style="margin:0 0 12px;">Assalamu Alaikum ${safeName},</p>
+          <p style="margin:0 0 16px;color:#374151;">${safeIntro}</p>
+          <div style="margin:0 0 18px;padding:14px 16px;border-radius:10px;background:#faf9f4;border:1px solid #e5e7eb;">
+            <div><strong>Class:</strong> ${safeClassTitle}</div>
+            <div><strong>Course:</strong> ${safeCourseTitle}</div>
+            <div><strong>Time (UTC):</strong> ${safeStartsAt}</div>
+            <div><strong>Duration:</strong> ${input.durationMinutes} minutes</div>
+            ${safeNote ? `<div style="margin-top:8px;"><strong>Note:</strong> ${safeNote}</div>` : ""}
+          </div>
+          <p style="margin:0 0 18px;">
+            <a href="${safeJoinUrl}" style="display:inline-block;padding:11px 20px;background:#064e3b;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;">
+              ${safeCta}
+            </a>
+          </p>
+          <p style="margin:0;font-size:13px;color:#6b7280;">
+            Direct classroom link: <a href="${safeJoinUrl}">${safeJoinUrl}</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  if (resendApiKey) {
+    const fromEmail =
+      process.env.EMAIL_FROM?.trim() || "Shaykh Abu Ibrahim <noreply@shaykhabuibrahim.com>";
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [recipient],
+          subject: input.subject,
+          html,
+        }),
+      });
+      if (response.ok) {
+        return { delivered: true, provider: "resend" };
+      }
+    } catch {
+      // Fall through to SMTP fallback if configured
+    }
+  }
+
+  if (isAdminOtpSmtpConfigured()) {
+    const host = process.env.SMTP_HOST!.trim();
+    const port = Number(process.env.SMTP_PORT);
+    const secure =
+      process.env.SMTP_SECURE?.trim().toLowerCase() === "true" || port === 465;
+    const user = process.env.SMTP_USER!.trim();
+    const pass = process.env.SMTP_PASSWORD!.trim();
+    const from =
+      process.env.SMTP_FROM?.trim() ||
+      `Al-Shaikh Abu Ibrahim Israr Ahmed <${user}>`;
+    const isLocalHost = host === "127.0.0.1" || host === "localhost";
+
+    try {
+      const transporter = nodemailer.createTransport({
+        host,
+        port,
+        secure,
+        requireTLS: !isLocalHost && !secure && port === 587,
+        tls: isLocalHost ? undefined : { minVersion: "TLSv1.2" },
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
+        auth: { user, pass },
+      });
+
+      await transporter.sendMail({
+        from,
+        to: recipient,
+        subject: input.subject,
+        html,
+      });
+
+      return { delivered: true, provider: "smtp" };
+    } catch {
+      return { delivered: false, reason: "DELIVERY_FAILED" };
+    }
+  }
+
+  return {
+    delivered: false,
+    reason: resendApiKey ? "DELIVERY_FAILED" : "NOT_CONFIGURED",
+  };
+}

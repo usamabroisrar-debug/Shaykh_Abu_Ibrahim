@@ -27,6 +27,7 @@ import {
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ActionForm } from "@/components/shared";
 import { LiveClassJoinButton } from "@/components/lms/LiveClassJoinButton";
+import { LocalDateTime } from "@/components/lms/LocalDateTime";
 import { PaymentCheckoutButton } from "@/components/lms/PaymentCheckoutButton";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { auth, getDashboardPath } from "@/lib/auth";
@@ -573,7 +574,12 @@ export default async function StudentDashboardPage() {
                   <strong>{item.title}</strong>
                   <span>{item.course?.title || "Academy course"}</span>
                   <span>
-                    {formatDate(item.startsAt)} | {item.durationMinutes || 60} minutes
+                    <LocalDateTime
+                      iso={item.startsAt ? new Date(item.startsAt).toISOString() : ""}
+                      durationMinutes={item.durationMinutes || 60}
+                      showCountdown
+                    />{" "}
+                    | {item.durationMinutes || 60} minutes
                   </span>
                   <span>
                     Teacher: {item.teacher?.name || item.teacher?.email || "Assigned teacher"}
