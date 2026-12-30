@@ -262,8 +262,7 @@ export async function deliverLiveClassNotificationStage(input: {
           userId: user.id,
           type: "GENERAL" as const,
           title: copy.notifTitle,
-          message: copy.notifMessage,
-          link: classroomPath,
+          message: `${copy.notifMessage} (${joinUrl})`,
         })),
       })
       .catch(() => null);
