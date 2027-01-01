@@ -6,11 +6,22 @@ import { ArabicShaper } from "arabic-persian-reshaper";
 import { auth } from "@/lib/auth";
 import { canViewProgressReport } from "@/services/lms/lms-academic.service";
 
-const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const LATIN_RE = /[A-Za-z]/;
+const RTL_SEGMENT_RE = /([\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]+(?:\s+[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u060C\u061B\u061F\u06D4.,!؟]+)*)/g;
 
-function shapeRtlLine(text: string): string {
-  const shaped = ArabicShaper.convertArabic(text);
-  return shaped.split(/\s+/).reverse().join(" ");
+function shapeBidiText(text: string): { text: string; align: "left" | "right" } {
+  const hasLatin = LATIN_RE.test(text);
+  if (!hasLatin) {
+    const shaped = ArabicShaper.convertArabic(text);
+    return { text: shaped.split(/\s+/).reverse().join(" "), align: "right" };
+  }
+  const shaped = text.replace(RTL_SEGMENT_RE, (segment) => {
+    const converted = ArabicShaper.convertArabic(segment);
+    return converted.split(/\s+/).reverse().join(" ");
+  });
+  const startsWithRtl = ARABIC_SCRIPT_RE.test(text.trimStart().charAt(0));
+  return { text: shaped, align: startsWithRtl ? "right" : "left" };
 }
 
 function getArabicFontPath(): string | null {
@@ -86,11 +97,12 @@ async function buildMultilingualReportPdf(report: {
       if (!value) return;
       doc.font("Helvetica-Bold").fontSize(10.5).fillColor("#064e3b").text(label);
       if (ARABIC_SCRIPT_RE.test(value) && arabicFontPath) {
+        const bidi = shapeBidiText(value);
         doc
           .font("ArabicUnicode")
           .fontSize(12)
           .fillColor("#10241d")
-          .text(shapeRtlLine(value), { align: "right" });
+          .text(bidi.text, { align: bidi.align });
       } else {
         doc.font("Helvetica").fontSize(11).fillColor("#10241d").text(value);
       }
