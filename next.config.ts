@@ -3,7 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit"],
   outputFileTracingIncludes: {
-    "/api/lms/reports/[reportId]/pdf": ["./public/fonts/**/*"],
+    "/api/lms/reports/**": [
+      "./public/fonts/NotoSansArabic-VariableFont_wdth-wght.ttf",
+      "./public/fonts/AmiriQuran-Regular.ttf",
+    ],
   },
   images: {
     formats: ["image/avif", "image/webp"],

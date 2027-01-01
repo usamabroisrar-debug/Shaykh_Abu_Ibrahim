@@ -14,15 +14,23 @@ function shapeRtlLine(text: string): string {
 }
 
 function getArabicFontPath(): string | null {
-  const fontFiles = [
-    "NotoSansArabic-VariableFont_wdth-wght.ttf",
-    "AmiriQuran-Regular.ttf",
-  ];
-  for (const fileName of fontFiles) {
-    const candidate = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "fonts", fileName);
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
+  const primary = path.join(
+    process.cwd(),
+    "public",
+    "fonts",
+    "NotoSansArabic-VariableFont_wdth-wght.ttf"
+  );
+  if (fs.existsSync(primary)) {
+    return primary;
+  }
+  const fallback = path.join(
+    process.cwd(),
+    "public",
+    "fonts",
+    "AmiriQuran-Regular.ttf"
+  );
+  if (fs.existsSync(fallback)) {
+    return fallback;
   }
   return null;
 }
