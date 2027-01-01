@@ -6,7 +6,7 @@ import { auth } from "@/lib/auth";
 import { getInlineLanguageLabelValues } from "@/lib/content-localization";
 import { prisma } from "@/lib/prisma";
 import { isSafeUrl, logSecurityEvent } from "@/lib/security";
-import { getUploadTitle, saveUploadedFile } from "@/lib/upload-storage";
+import { getUploadTitle, savePrivateUploadedFile, saveUploadedFile } from "@/lib/upload-storage";
 import {
   updateHomepageHeroSettings,
   updateSiteSettings,
@@ -3113,7 +3113,7 @@ export async function createCourseResourceAction(formData: FormData) {
   const courseId = cleanValue(formData.get("courseId"));
   const resourceType = cleanValue(formData.get("resourceType")) || "PDF";
   const externalUrl = cleanValue(formData.get("externalUrl"));
-  const uploaded = await saveUploadedFile(formData.get("resourceFile"), "lms/resources").catch(
+  const uploaded = await savePrivateUploadedFile(formData.get("resourceFile"), "lms/resources").catch(
     () => null
   );
 

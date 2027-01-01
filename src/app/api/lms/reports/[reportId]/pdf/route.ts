@@ -1,53 +1,117 @@
+import fs from "node:fs";
+import path from "node:path";
 import { NextResponse } from "next/server";
+import PDFDocument from "pdfkit";
+import { ArabicShaper } from "arabic-persian-reshaper";
 import { auth } from "@/lib/auth";
 import { canViewProgressReport } from "@/services/lms/lms-academic.service";
 
-function escapePdfText(text: string): string {
-  return text
-    .replace(/[^\x20-\x7E]/g, " ")
-    .replace(/\\/g, "\\\\")
-    .replace(/\(/g, "\\(")
-    .replace(/\)/g, "\\)");
+const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+
+function shapeRtlLine(text: string): string {
+  const shaped = ArabicShaper.convertArabic(text);
+  return shaped.split(/\s+/).reverse().join(" ");
 }
 
-function buildMinimalPdfBuffer(lines: string[]): Buffer {
-  const streamLines = [
-    "BT",
-    "/F1 16 Tf",
-    "50 760 Td",
-    `(${escapePdfText(lines[0] || "Student Progress Report")}) Tj`,
-    "/F1 11 Tf",
-    "0 -26 Td",
+function getArabicFontPath(): string | null {
+  const fontFiles = [
+    "NotoSansArabic-VariableFont_wdth-wght.ttf",
+    "AmiriQuran-Regular.ttf",
   ];
-
-  for (const line of lines.slice(1)) {
-    streamLines.push(`(${escapePdfText(line)}) Tj`);
-    streamLines.push("0 -18 Td");
+  for (const fileName of fontFiles) {
+    const candidate = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "fonts", fileName);
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
   }
-  streamLines.push("ET");
+  return null;
+}
 
-  const streamContent = streamLines.join("\n");
-  const objects = [
-    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
-    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n",
-    `4 0 obj << /Length ${Buffer.byteLength(streamContent, "utf8")} >> stream\n${streamContent}\nendstream endobj\n`,
-    "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
-  ];
+async function buildMultilingualReportPdf(report: {
+  id: string;
+  periodLabel: string;
+  periodType: string;
+  attendancePercent: number;
+  completionPercent: number;
+  completedLessons: number;
+  assignmentAverage: number | null;
+  quizAverage: number | null;
+  quranReadingNote: string | null;
+  tajweedNote: string | null;
+  memorizationNote: string | null;
+  revisionNote: string | null;
+  teacherRemarks: string | null;
+  improvements: string | null;
+  student: { name: string | null; email: string };
+  course: { title: string };
+  teacher: { name: string | null; email: string };
+}): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 48 });
+    const chunks: Buffer[] = [];
+    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
 
-  let pdf = "%PDF-1.4\n";
-  const offsets: number[] = [0];
-  for (const obj of objects) {
-    offsets.push(Buffer.byteLength(pdf, "utf8"));
-    pdf += obj;
-  }
-  const xrefStart = Buffer.byteLength(pdf, "utf8");
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objects.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
-  }
-  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-  return Buffer.from(pdf, "utf8");
+    const arabicFontPath = getArabicFontPath();
+    if (arabicFontPath) {
+      doc.registerFont("ArabicUnicode", arabicFontPath);
+    }
+
+    // Header Banner
+    doc.rect(0, 0, doc.page.width, 86).fill("#064e3b");
+    doc.fillColor("#f3d27a").font("Helvetica-Bold").fontSize(10).text(
+      "SHAYKH ABU IBRAHIM ISLAMIC ACADEMY",
+      48,
+      24
+    );
+    doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(18).text(
+      "Student Progress Report",
+      48,
+      42
+    );
+
+    doc.moveDown(2.2);
+    doc.fillColor("#10241d");
+
+    const writeField = (label: string, value: string | null | undefined) => {
+      if (!value) return;
+      doc.font("Helvetica-Bold").fontSize(10.5).fillColor("#064e3b").text(label);
+      if (ARABIC_SCRIPT_RE.test(value) && arabicFontPath) {
+        doc
+          .font("ArabicUnicode")
+          .fontSize(12)
+          .fillColor("#10241d")
+          .text(shapeRtlLine(value), { align: "right" });
+      } else {
+        doc.font("Helvetica").fontSize(11).fillColor("#10241d").text(value);
+      }
+      doc.moveDown(0.5);
+    };
+
+    writeField("Student", report.student.name || report.student.email);
+    writeField("Course", report.course.title);
+    writeField("Teacher", report.teacher.name || report.teacher.email);
+    writeField("Reporting Period", `${report.periodLabel} (${report.periodType})`);
+    writeField(
+      "Academic Metrics",
+      `Attendance: ${report.attendancePercent}%   |   Course Completion: ${report.completionPercent}%   |   Completed Lessons: ${report.completedLessons}`
+    );
+    if (report.assignmentAverage !== null) {
+      writeField("Assignment Average", `${report.assignmentAverage}%`);
+    }
+    if (report.quizAverage !== null) {
+      writeField("Quiz & Exam Average", `${report.quizAverage}%`);
+    }
+    writeField("Quran Reading Progress", report.quranReadingNote);
+    writeField("Tajweed Improvement", report.tajweedNote);
+    writeField("Memorization Progress", report.memorizationNote);
+    writeField("Revision Performance", report.revisionNote);
+    writeField("Teacher Remarks", report.teacherRemarks);
+    writeField("Recommended Improvements", report.improvements);
+
+    doc.end();
+  });
 }
 
 export async function GET(
@@ -98,24 +162,7 @@ ${report.improvements ? `<div class="row" dir="auto"><strong>Recommended Improve
     });
   }
 
-  const lines = [
-    "Shaykh Abu Ibrahim Islamic Academy - Student Progress Report",
-    `Student: ${report.student.name || report.student.email}`,
-    `Course: ${report.course.title}`,
-    `Teacher: ${report.teacher.name || report.teacher.email}`,
-    `Period: ${report.periodLabel} (${report.periodType})`,
-    `Attendance: ${report.attendancePercent}% | Completion: ${report.completionPercent}%`,
-    `Completed Lessons: ${report.completedLessons}`,
-    ...(report.assignmentAverage !== null ? [`Assignment Average: ${report.assignmentAverage}%`] : []),
-    ...(report.quizAverage !== null ? [`Quiz Average: ${report.quizAverage}%`] : []),
-    ...(report.quranReadingNote ? [`Quran Reading: ${report.quranReadingNote}`] : []),
-    ...(report.tajweedNote ? [`Tajweed: ${report.tajweedNote}`] : []),
-    ...(report.memorizationNote ? [`Memorization: ${report.memorizationNote}`] : []),
-    ...(report.teacherRemarks ? [`Remarks: ${report.teacherRemarks}`] : []),
-    ...(report.improvements ? [`Improvements: ${report.improvements}`] : []),
-  ];
-
-  const pdfBuffer = buildMinimalPdfBuffer(lines);
+  const pdfBuffer = await buildMultilingualReportPdf(report);
   return new NextResponse(new Uint8Array(pdfBuffer), {
     status: 200,
     headers: {

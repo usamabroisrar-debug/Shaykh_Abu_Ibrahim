@@ -7,7 +7,7 @@
   --student-line: rgba(15, 23, 42, 0.09);
   display: grid;
   min-height: 100vh;
-  grid-template-columns: 292px minmax(0, 1fr);
+  grid-template-columns: 244px minmax(0, 1fr);
   background:
     radial-gradient(circle at 8% 0%, rgba(234, 179, 8, 0.16), transparent 28%),
     radial-gradient(circle at 100% 10%, rgba(15, 118, 110, 0.14), transparent 34%),
@@ -32,17 +32,17 @@
 
 .brand {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
   align-items: center;
-  padding: 28px 22px 24px;
+  padding: 18px 16px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .brand img {
-  width: 74px;
-  height: 74px;
-  border-radius: 24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   object-fit: cover;
   background: rgba(255, 255, 255, 0.95);
 }
@@ -75,13 +75,14 @@
 
 .sideNav a {
   display: flex;
-  min-height: 48px;
+  min-height: 38px;
   align-items: center;
-  gap: 12px;
-  border-radius: 16px;
-  padding: 0 16px;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 0 12px;
   color: rgba(255, 255, 255, 0.7);
-  font-weight: 800;
+  font-size: 0.875rem;
+  font-weight: 700;
   text-decoration: none;
   transition:
     background 180ms ease,
@@ -163,10 +164,10 @@
 
 .workspace {
   display: grid;
-  gap: 22px;
+  gap: 16px;
   align-content: start;
   min-width: 0;
-  padding: 28px clamp(18px, 3vw, 42px) 42px;
+  padding: 20px clamp(16px, 2.5vw, 28px) 36px;
 }
 
 .topBar {
@@ -241,12 +242,12 @@
 
 .heroPanel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 20px;
   overflow: hidden;
   border: 1px solid rgba(6, 78, 59, 0.14);
-  border-radius: 34px;
-  padding: clamp(24px, 4vw, 42px);
+  border-radius: 22px;
+  padding: clamp(20px, 2.5vw, 28px);
   background:
     radial-gradient(circle at 86% 12%, rgba(234, 179, 8, 0.22), transparent 28%),
     linear-gradient(135deg, #04382e 0%, #047857 100%);
@@ -276,10 +277,10 @@
 
 .heroPanel h1 {
   max-width: 760px;
-  margin-top: 18px;
-  font-size: clamp(2rem, 4vw, 4rem);
-  line-height: 1;
-  letter-spacing: -0.05em;
+  margin-top: 12px;
+  font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 .heroPanel p {

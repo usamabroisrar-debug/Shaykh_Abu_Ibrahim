@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { del, put } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 import { normalizeSlug } from "@/utils/slug";
 
 export type StoredUpload = {
@@ -203,6 +203,120 @@ export async function saveUploadedFile(
     mimeType: normalizedMime || allowedMimes[0] || null,
     size: value.size,
   };
+}
+
+export async function savePrivateUploadedFile(
+  value: FormDataEntryValue | null,
+  folder: string
+): Promise<StoredUpload | null> {
+  if (!isUploadedFile(value)) {
+    return null;
+  }
+
+  if (value.size > MAX_UPLOAD_BYTES) {
+    throw new Error("UPLOAD_TOO_LARGE");
+  }
+
+  const { safeName, safeExt } = cleanFilename(value.name);
+  if (!safeExt || !ALLOWED_EXTENSIONS.has(safeExt)) {
+    throw new Error("UNSUPPORTED_FILE_TYPE");
+  }
+
+  const normalizedMime = (value.type || "").toLowerCase().split(";")[0].trim();
+  const allowedMimes = ALLOWED_MIME_TYPES[safeExt] || [];
+  if (normalizedMime && !allowedMimes.includes(normalizedMime)) {
+    throw new Error("UNSUPPORTED_MIME_TYPE");
+  }
+
+  const bytes = Buffer.from(await value.arrayBuffer());
+  if (!matchesMagicBytes(safeExt, bytes)) {
+    throw new Error("INVALID_FILE_SIGNATURE");
+  }
+
+  const safeFolder = sanitizeFolder(folder);
+  const filename = `${Date.now()}-${randomUUID().slice(0, 8)}-${safeName}${safeExt}`;
+  const key = `${safeFolder}/${filename}`;
+  const privateToken = process.env.PRIVATE_READ_WRITE_TOKEN?.trim();
+
+  if (privateToken) {
+    try {
+      const blob = await put(key, bytes, {
+        access: "private",
+        token: privateToken,
+        addRandomSuffix: true,
+        contentType: normalizedMime || allowedMimes[0],
+      });
+
+      return {
+        url: blob.url,
+        filename,
+        mimeType: normalizedMime || allowedMimes[0] || null,
+        size: value.size,
+      };
+    } catch {
+      throw new Error("BLOB_UPLOAD_FAILED");
+    }
+  }
+
+  if (isVercelDeployment()) {
+    throw new Error("PRIVATE_UPLOAD_STORAGE_UNAVAILABLE");
+  }
+
+  const baseDir = path.resolve(process.cwd(), "private-uploads");
+  const uploadDir = path.resolve(baseDir, safeFolder);
+  const outputPath = path.resolve(uploadDir, filename);
+
+  if (!uploadDir.startsWith(baseDir + path.sep) || !outputPath.startsWith(uploadDir + path.sep)) {
+    throw new Error("INVALID_UPLOAD_PATH");
+  }
+
+  await mkdir(uploadDir, { recursive: true });
+  await writeFile(outputPath, bytes);
+
+  return {
+    url: `private://${safeFolder}/${filename}`,
+    filename,
+    mimeType: normalizedMime || allowedMimes[0] || null,
+    size: value.size,
+  };
+}
+
+export async function readPrivateUploadedFile(urlOrPath: string): Promise<{
+  bytes: Buffer;
+  contentType: string;
+} | null> {
+  if (urlOrPath.startsWith("private://")) {
+    const rel = urlOrPath.slice("private://".length);
+    const baseDir = path.resolve(process.cwd(), "private-uploads");
+    const target = path.resolve(baseDir, rel);
+    if (!target.startsWith(baseDir + path.sep)) {
+      return null;
+    }
+    const bytes = await readFile(target).catch(() => null);
+    if (!bytes) return null;
+    return { bytes, contentType: "application/octet-stream" };
+  }
+
+  const privateToken = process.env.PRIVATE_READ_WRITE_TOKEN?.trim();
+  if (urlOrPath.startsWith("https://") && privateToken) {
+    try {
+      const result = await get(urlOrPath, {
+        access: "private",
+        token: privateToken,
+      });
+      if (result && result.stream) {
+        const arrayBuf = await new Response(result.stream).arrayBuffer();
+        return {
+          bytes: Buffer.from(arrayBuf),
+          contentType: result.blob.contentType || "application/octet-stream",
+        };
+      }
+    } catch {
+      // Fall through
+    }
+  }
+
+  return null;
 }
 
 export async function deleteStoredUpload(url?: string | null): Promise<void> {

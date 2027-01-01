@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSafeUrl } from "@/lib/security";
+import { readPrivateUploadedFile } from "@/lib/upload-storage";
 import { canAccessCourseContent } from "@/services/lms/lms-academic.service";
 
 export async function GET(
@@ -48,31 +49,25 @@ export async function GET(
     );
   }
 
-  const targetUrl = resource.fileUrl || resource.externalUrl || "";
-  if (!targetUrl || !isSafeUrl(targetUrl)) {
-    return NextResponse.json({ message: "Resource file is unavailable." }, { status: 404 });
+  if (resource.fileUrl) {
+    const privateFile = await readPrivateUploadedFile(resource.fileUrl);
+    if (privateFile) {
+      const safeName =
+        resource.title.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 64) || "resource";
+      return new NextResponse(new Uint8Array(privateFile.bytes), {
+        status: 200,
+        headers: {
+          "Content-Type": privateFile.contentType,
+          "Content-Disposition": `inline; filename="${safeName}"`,
+          "Cache-Control": "private, no-store",
+        },
+      });
+    }
   }
 
-  // Proxy remote Blob/file response so raw storage URLs are not leaked in redirects
-  if (resource.fileUrl && resource.fileUrl.startsWith("https://")) {
-    try {
-      const upstream = await fetch(resource.fileUrl);
-      if (upstream.ok) {
-        const contentType = upstream.headers.get("content-type") || "application/octet-stream";
-        const body = await upstream.arrayBuffer();
-        const safeName = resource.title.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 64) || "resource";
-        return new NextResponse(body, {
-          status: 200,
-          headers: {
-            "Content-Type": contentType,
-            "Content-Disposition": `inline; filename="${safeName}"`,
-            "Cache-Control": "private, no-store",
-          },
-        });
-      }
-    } catch {
-      // Fallback below
-    }
+  const targetUrl = resource.externalUrl || resource.fileUrl || "";
+  if (!targetUrl || !isSafeUrl(targetUrl)) {
+    return NextResponse.json({ message: "Resource file is unavailable." }, { status: 404 });
   }
 
   return NextResponse.redirect(targetUrl);

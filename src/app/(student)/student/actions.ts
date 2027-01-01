@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSafeUrl, logSecurityEvent } from "@/lib/security";
-import { saveUploadedFile } from "@/lib/upload-storage";
+import { savePrivateUploadedFile } from "@/lib/upload-storage";
 
 function cleanValue(value: FormDataEntryValue | null) {
   return String(value || "").trim();
@@ -99,9 +99,9 @@ export async function submitAssignmentAction(formData: FormData) {
     redirect("/student?error=assignment-submit-failed");
   }
 
-  let uploadedAttachment: Awaited<ReturnType<typeof saveUploadedFile>> = null;
+  let uploadedAttachment: Awaited<ReturnType<typeof savePrivateUploadedFile>> = null;
   try {
-    uploadedAttachment = await saveUploadedFile(
+    uploadedAttachment = await savePrivateUploadedFile(
       formData.get("attachmentFile"),
       "assignments/submissions"
     );
