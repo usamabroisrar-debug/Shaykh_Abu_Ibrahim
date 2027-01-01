@@ -49,9 +49,20 @@ import {
   createAdminBook,
   deleteAdminBook,
   getAdminBooks,
+  syncBookEditions,
   updateAdminBook,
+  type BookEditionUpsertInput,
 } from "@/services/book/book.service";
-import { validateBookCategoryInput } from "@/data/books";
+import {
+  adminLinkGuardianToStudent,
+  adminRevokeGuardianLink,
+} from "@/services/lms/parent-portal.service";
+import { createRecurringLiveClassSeries } from "@/services/live-class/timetable.service";
+import {
+  createCourseResource,
+  createStudentProgressReport,
+} from "@/services/lms/lms-academic.service";
+import { validateBookCategoryInput, type BookEditionLang } from "@/data/books";
 import {
   createAdminCourse,
   deleteAdminCourse,
@@ -2073,6 +2084,21 @@ export async function deleteDailyReminderAction(
   }
 }
 
+export type AdminBookEditionRecord = {
+  id: string;
+  language: "ur" | "en" | "ar";
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  pdfUrl: string | null;
+  coverUrl: string | null;
+  translator: string | null;
+  editionInfo: string | null;
+  publishedYear: string | null;
+  pages: number | null;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+};
+
 export type AdminBookRecord = {
   id: string;
   title: string;
@@ -2091,6 +2117,7 @@ export type AdminBookRecord = {
     summary?: Partial<Record<"en" | "ur" | "ar", string>>;
     featuredNote?: Partial<Record<"en" | "ur" | "ar", string>>;
   } | null;
+  editions?: AdminBookEditionRecord[];
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   updatedAt: string;
 };
@@ -2122,6 +2149,9 @@ function serializeAdminBooks(
       book.localeContent && typeof book.localeContent === "object" && !Array.isArray(book.localeContent)
         ? (book.localeContent as AdminBookRecord["localeContent"])
         : null,
+    editions: Array.isArray((book as { editions?: AdminBookEditionRecord[] }).editions)
+      ? (book as { editions: AdminBookEditionRecord[] }).editions
+      : [],
     status: book.status,
     updatedAt: book.updatedAt.toISOString(),
   }));
@@ -2213,6 +2243,62 @@ export async function saveBookAction(formData: FormData): Promise<BookActionResu
     const saved = id
       ? await updateAdminBook({ id, ...payload })
       : await createAdminBook(payload);
+
+    const editionLangs: BookEditionLang[] = ["ur", "en", "ar"];
+    const editionsToSync: BookEditionUpsertInput[] = [];
+    for (const lang of editionLangs) {
+      const edPdfUpload = await saveUploadedFile(
+        formData.get(`editionPdf_${lang}`),
+        `books/files/${lang}`
+      );
+      const edCoverUpload = await saveUploadedFile(
+        formData.get(`editionCover_${lang}`),
+        `books/covers/${lang}`
+      );
+      const edPdfUrl = edPdfUpload?.url || cleanValue(formData.get(`editionPdfUrl_${lang}`));
+      const edCoverUrl =
+        edCoverUpload?.url || cleanValue(formData.get(`editionCoverUrl_${lang}`));
+      const edTitle =
+        cleanValue(formData.get(`editionTitle_${lang}`)) || titleParts[lang] || "";
+      const edDesc =
+        cleanValue(formData.get(`editionDescription_${lang}`)) || summaryParts[lang] || "";
+      const edTranslator = cleanValue(formData.get(`editionTranslator_${lang}`));
+      const edRawStatus = cleanValue(formData.get(`editionStatus_${lang}`)).toUpperCase();
+      const edStatus =
+        edRawStatus === "PUBLISHED" || edRawStatus === "ARCHIVED" || edRawStatus === "DRAFT"
+          ? (edRawStatus as "DRAFT" | "PUBLISHED" | "ARCHIVED")
+          : edPdfUrl
+            ? status
+            : "DRAFT";
+
+      if (
+        (edPdfUrl && !isSafeUrl(edPdfUrl)) ||
+        (edCoverUrl && !isSafeUrl(edCoverUrl))
+      ) {
+        return {
+          ok: false,
+          kind: "error",
+          message: `Invalid ${lang.toUpperCase()} edition file or cover URL.`,
+        };
+      }
+
+      if (edTitle || edPdfUrl || edCoverUrl || edTranslator) {
+        editionsToSync.push({
+          language: lang,
+          title: edTitle || storageTitle,
+          description: edDesc || summaryText,
+          pdfUrl: edPdfUrl || null,
+          coverUrl: edCoverUrl || null,
+          translator: edTranslator || null,
+          pages: payload.pages,
+          status: edStatus,
+        });
+      }
+    }
+
+    if (editionsToSync.length > 0) {
+      await syncBookEditions(saved.id, editionsToSync);
+    }
 
     logSecurityEvent({
       action: id ? "admin.book_update" : "admin.book_create",
@@ -2933,4 +3019,168 @@ export async function uploadHomepageAssetAction(
     }
     return { ok: false, message: "Unable to upload image." };
   }
+}
+
+export async function linkGuardianStudentAction(formData: FormData) {
+  const actor = await requireFullAdminAccess();
+  const guardianId = cleanValue(formData.get("guardianId"));
+  const studentId = cleanValue(formData.get("studentId"));
+  const relationship = cleanValue(formData.get("relationship")) || "Guardian";
+  if (!guardianId || !studentId) {
+    redirect(buildAdminRedirect("error=guardian-link-failed", "students"));
+  }
+  try {
+    await adminLinkGuardianToStudent({
+      guardianId,
+      studentId,
+      relationship,
+      actorId: actor.id,
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=guardian-link-failed", "students"));
+  }
+  revalidatePath("/admin");
+  revalidatePath("/parent");
+  redirect(buildAdminRedirect("success=guardian-linked", "students"));
+}
+
+export async function revokeGuardianLinkAction(formData: FormData) {
+  const actor = await requireFullAdminAccess();
+  const linkId = cleanValue(formData.get("linkId"));
+  if (!linkId) {
+    redirect(buildAdminRedirect("error=guardian-link-failed", "students"));
+  }
+  try {
+    await adminRevokeGuardianLink({ linkId, actorId: actor.id });
+  } catch {
+    redirect(buildAdminRedirect("error=guardian-link-failed", "students"));
+  }
+  revalidatePath("/admin");
+  revalidatePath("/parent");
+  redirect(buildAdminRedirect("success=guardian-revoked", "students"));
+}
+
+export async function createRecurringSeriesAction(formData: FormData) {
+  await requireFullAdminAccess();
+  const title = cleanValue(formData.get("title"));
+  const courseId = cleanValue(formData.get("courseId"));
+  const teacherId = cleanValue(formData.get("teacherId"));
+  const frequency = cleanValue(formData.get("frequency")) === "DAILY" ? "DAILY" : "WEEKLY";
+  const startDate = cleanValue(formData.get("startDate"));
+  const endDate = cleanValue(formData.get("endDate"));
+  const localTime = cleanValue(formData.get("localTime")) || "19:00";
+  const timezone = cleanValue(formData.get("timezone")) || "Asia/Karachi";
+  const durationMinutes = Number(formData.get("durationMinutes") || 60);
+  const daysOfWeek = formData
+    .getAll("daysOfWeek")
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+
+  if (!title || !courseId || !teacherId || !startDate) {
+    redirect(buildAdminRedirect("error=live-class-create-failed", "live-classes"));
+  }
+
+  try {
+    await createRecurringLiveClassSeries({
+      title,
+      courseId,
+      teacherId,
+      frequency,
+      daysOfWeek,
+      startDate,
+      endDate: endDate || undefined,
+      localTime,
+      timezone,
+      durationMinutes: Number.isFinite(durationMinutes) ? durationMinutes : 60,
+      joinNote: cleanValue(formData.get("joinNote")) || undefined,
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=live-class-create-failed", "live-classes"));
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/teacher");
+  revalidatePath("/student");
+  revalidatePath("/parent");
+  redirect(buildAdminRedirect("success=live-class-created", "live-classes"));
+}
+
+export async function createCourseResourceAction(formData: FormData) {
+  const actor = await requireFullAdminAccess();
+  const view = cleanValue(formData.get("view")) || "operations";
+  const title = cleanValue(formData.get("title"));
+  const courseId = cleanValue(formData.get("courseId"));
+  const resourceType = cleanValue(formData.get("resourceType")) || "PDF";
+  const externalUrl = cleanValue(formData.get("externalUrl"));
+  const uploaded = await saveUploadedFile(formData.get("resourceFile"), "lms/resources").catch(
+    () => null
+  );
+
+  if (!title || !courseId || (!uploaded?.url && !externalUrl)) {
+    redirect(buildAdminRedirect("error=resource-create-failed", view));
+  }
+
+  try {
+    await createCourseResource({
+      title,
+      description: cleanValue(formData.get("description")) || undefined,
+      resourceType,
+      fileUrl: uploaded?.url || undefined,
+      externalUrl: externalUrl || undefined,
+      courseId,
+      moduleTitle: cleanValue(formData.get("moduleTitle")) || undefined,
+      status: "PUBLISHED",
+      uploadedById: actor.id,
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=resource-create-failed", view));
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/student");
+  redirect(buildAdminRedirect("success=resource-created", view));
+}
+
+export async function createAdminProgressReportAction(formData: FormData) {
+  const actor = await requireFullAdminAccess();
+  const view = cleanValue(formData.get("view")) || "operations";
+  const studentId = cleanValue(formData.get("studentId"));
+  const courseId = cleanValue(formData.get("courseId"));
+  const periodType = (cleanValue(formData.get("periodType")) || "MONTHLY") as
+    | "WEEKLY"
+    | "MONTHLY"
+    | "COMPLETION";
+  const periodLabel = cleanValue(formData.get("periodLabel")) || "Current Month";
+  const attendancePercent = Number(formData.get("attendancePercent") || 100);
+  const completionPercent = Number(formData.get("completionPercent") || 0);
+  const completedLessons = Number(formData.get("completedLessons") || 0);
+
+  if (!studentId || !courseId) {
+    redirect(buildAdminRedirect("error=report-create-failed", view));
+  }
+
+  try {
+    await createStudentProgressReport({
+      studentId,
+      courseId,
+      teacherId: cleanValue(formData.get("teacherId")) || actor.id,
+      periodType,
+      periodLabel,
+      attendancePercent,
+      completionPercent,
+      completedLessons,
+      quranReadingNote: cleanValue(formData.get("quranReadingNote")) || undefined,
+      tajweedNote: cleanValue(formData.get("tajweedNote")) || undefined,
+      teacherRemarks: cleanValue(formData.get("teacherRemarks")) || undefined,
+      improvements: cleanValue(formData.get("improvements")) || undefined,
+      publish: formData.get("publish") === "true",
+    });
+  } catch {
+    redirect(buildAdminRedirect("error=report-create-failed", view));
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/student");
+  revalidatePath("/parent");
+  redirect(buildAdminRedirect("success=report-created", view));
 }

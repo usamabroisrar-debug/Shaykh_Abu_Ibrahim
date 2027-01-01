@@ -13,7 +13,7 @@ export const metadata = buildMetadata({
 export default async function BooksRoute({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string }>;
+  searchParams: Promise<{ category?: string; q?: string; lang?: string }>;
 }) {
   const resolved = await searchParams;
   return <BooksPage locale="en" searchParams={resolved} />;

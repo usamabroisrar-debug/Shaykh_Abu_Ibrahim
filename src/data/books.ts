@@ -107,6 +107,37 @@ export function mergeBookCategoryOptions(
   return [...result, ...extras];
 }
 
+export type BookEditionLang = "ur" | "en" | "ar";
+
+export const BOOK_EDITION_LABELS: Record<BookEditionLang, string> = {
+  ur: "اردو",
+  en: "English",
+  ar: "العربية",
+};
+
+export function normalizeBookEditionLang(value?: string | null): BookEditionLang | null {
+  const cleaned = (value || "").trim().toLowerCase();
+  if (cleaned === "ur" || cleaned === "urdu" || cleaned === "اردو") return "ur";
+  if (cleaned === "en" || cleaned === "english") return "en";
+  if (cleaned === "ar" || cleaned === "arabic" || cleaned === "العربية") return "ar";
+  return null;
+}
+
+export type BookEditionItem = {
+  id?: string;
+  language: BookEditionLang;
+  title: string;
+  subtitle?: string | null;
+  description?: string | null;
+  pdfUrl: string | null;
+  coverUrl: string | null;
+  translator?: string | null;
+  editionInfo?: string | null;
+  publishedYear?: string | null;
+  pages?: number | null;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+};
+
 export type Book = {
   id: string;
   title: LocalizedTextValue;
@@ -120,4 +151,42 @@ export type Book = {
   featuredNote: LocalizedTextValue;
   fileUrl?: string | null;
   coverUrl?: string | null;
+  editions?: Partial<Record<BookEditionLang, BookEditionItem>>;
+  availableLanguages?: BookEditionLang[];
 };
+
+export function resolveBookEditionForLanguage(
+  book: Book,
+  preferredLang?: string | null
+): {
+  activeEdition: BookEditionItem | null;
+  activeLanguage: BookEditionLang | null;
+  isExactMatch: boolean;
+  availableLanguages: BookEditionLang[];
+} {
+  const available = (book.availableLanguages || []).filter((lang) => {
+    const ed = book.editions?.[lang];
+    return Boolean(ed && ed.status === "PUBLISHED" && ed.pdfUrl);
+  });
+
+  const normalizedPref = normalizeBookEditionLang(preferredLang);
+  if (normalizedPref && available.includes(normalizedPref)) {
+    return {
+      activeEdition: book.editions?.[normalizedPref] || null,
+      activeLanguage: normalizedPref,
+      isExactMatch: true,
+      availableLanguages: available,
+    };
+  }
+
+  const fallbackOrder: BookEditionLang[] = ["ur", "en", "ar"];
+  const fallbackLang =
+    fallbackOrder.find((lang) => available.includes(lang)) || available[0] || null;
+
+  return {
+    activeEdition: fallbackLang ? book.editions?.[fallbackLang] || null : null,
+    activeLanguage: fallbackLang,
+    isExactMatch: !normalizedPref || available.length === 0,
+    availableLanguages: available,
+  };
+}

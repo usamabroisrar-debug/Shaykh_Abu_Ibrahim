@@ -68,6 +68,7 @@ import {
   createLessonAction,
   createMediaRecordAction,
   createPaymentAction,
+  createRecurringSeriesAction,
   deleteBlogAction,
   deleteBookWorkspaceAction,
   deleteCourseWorkspaceAction,
@@ -76,6 +77,7 @@ import {
   deleteUserAccountAction,
   discardHomepageCmsDraftAction,
   issueCertificateAction,
+  linkGuardianStudentAction,
   publishHomepageCmsAction,
   reorderDailySlideAction,
   restorePreviousHomepageCmsAction,
@@ -550,6 +552,20 @@ function getStatusMessage(
       return { tone: "success", text: "Teacher application status updated successfully." };
     case "teacher-approval-failed":
       return { tone: "error", text: "Teacher application status could not be updated." };
+    case "guardian-linked":
+      return { tone: "success", text: "Guardian linked to student successfully." };
+    case "guardian-revoked":
+      return { tone: "success", text: "Guardian access revoked." };
+    case "guardian-link-failed":
+      return { tone: "error", text: "Unable to update guardian link. Verify parent and student accounts." };
+    case "resource-created":
+      return { tone: "success", text: "Private course resource added successfully." };
+    case "resource-create-failed":
+      return { tone: "error", text: "Unable to add private course resource." };
+    case "report-created":
+      return { tone: "success", text: "Student progress report saved successfully." };
+    case "report-create-failed":
+      return { tone: "error", text: "Unable to save student progress report." };
     case "seed-complete":
       return { tone: "success", text: copy.notice.seedOk };
     case "seed-failed":
@@ -1192,6 +1208,51 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
             <div className={styles.emptyState}>{emptyText}</div>
           )}
         </article>
+        {isStudentWorkspace ? (
+          <article className={styles.editorCard}>
+            <div className={styles.panelHeader}>
+              <div>
+                <span className={styles.sectionEyebrow}>Parent Portal</span>
+                <h3>Link Guardian to Student</h3>
+              </div>
+            </div>
+            <form action={linkGuardianStudentAction} className={styles.adminForm}>
+              <div className={styles.formSplit}>
+                <label className={styles.field}>
+                  <span>Guardian (PARENT account)</span>
+                  <select name="guardianId" required>
+                    <option value="">Select guardian</option>
+                    {dashboard.userAccounts
+                      .filter((u) => u.role === "PARENT")
+                      .map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name || g.email} ({g.email})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Student</span>
+                  <select name="studentId" required>
+                    <option value="">Select student</option>
+                    {students.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name || s.email} ({s.email})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label className={styles.field}>
+                <span>Relationship</span>
+                <input type="text" name="relationship" defaultValue="Parent" placeholder="Father / Mother / Guardian" />
+              </label>
+              <button type="submit" className={styles.primaryAction}>
+                Link Guardian &amp; Student
+              </button>
+            </form>
+          </article>
+        ) : null}
       </div>
     );
   }
@@ -1477,6 +1538,74 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
               </label>
               <button type="submit" className={styles.primaryAction}>Schedule session</button>
             </form>
+
+            <details style={{ marginTop: "16px" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+                Schedule Recurring Series (Daily / Weekly)
+              </summary>
+              <form action={createRecurringSeriesAction} className={styles.adminForm} style={{ marginTop: "12px" }}>
+                <label className={styles.field}>
+                  <span>Series title</span>
+                  <input type="text" name="title" placeholder="Weekly Tajweed Cohort" required />
+                </label>
+                <div className={styles.formSplit}>
+                  <label className={styles.field}>
+                    <span>Course</span>
+                    <select name="courseId" required>
+                      <option value="">Select course</option>
+                      {courses.map((course) => (
+                        <option key={course.id} value={course.id}>{course.title}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    <span>Teacher</span>
+                    <select name="teacherId" required>
+                      <option value="">Select teacher</option>
+                      {teacherUsers.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name || t.email}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className={styles.formSplit}>
+                  <label className={styles.field}>
+                    <span>Frequency</span>
+                    <select name="frequency" defaultValue="WEEKLY">
+                      <option value="WEEKLY">Weekly</option>
+                      <option value="DAILY">Daily</option>
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    <span>Local Time (24h)</span>
+                    <input type="time" name="localTime" defaultValue="19:00" required />
+                  </label>
+                </div>
+                <div className={styles.formSplit}>
+                  <label className={styles.field}>
+                    <span>Start Date</span>
+                    <input type="date" name="startDate" required />
+                  </label>
+                  <label className={styles.field}>
+                    <span>End Date (optional)</span>
+                    <input type="date" name="endDate" />
+                  </label>
+                </div>
+                <div className={styles.formSplit}>
+                  <label className={styles.field}>
+                    <span>Timezone</span>
+                    <input type="text" name="timezone" defaultValue="Asia/Karachi" />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Duration (min)</span>
+                    <input type="number" name="durationMinutes" defaultValue={60} min={15} max={360} />
+                  </label>
+                </div>
+                <button type="submit" className={styles.secondaryAction}>
+                  Create Recurring Series
+                </button>
+              </form>
+            </details>
           </article>
           <article className={styles.listCard}>
             <div className={styles.panelHeader}>

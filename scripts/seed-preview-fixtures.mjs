@@ -112,6 +112,34 @@ async function main() {
       },
     });
 
+    const parentUser = await prisma.user.upsert({
+      where: { email: "preview-parent@example.test" },
+      update: { name: "Preview QA Parent", role: "PARENT", password: demoPasswordHash },
+      create: {
+        email: "preview-parent@example.test",
+        name: "Preview QA Parent",
+        password: demoPasswordHash,
+        role: "PARENT",
+      },
+    });
+
+    await prisma.guardianStudentLink.upsert({
+      where: {
+        guardianId_studentId: {
+          guardianId: parentUser.id,
+          studentId: studentUser.id,
+        },
+      },
+      update: { isActive: true, relationship: "Parent" },
+      create: {
+        guardianId: parentUser.id,
+        studentId: studentUser.id,
+        relationship: "Parent",
+        isActive: true,
+        createdById: adminUser.id,
+      },
+    });
+
     const course = await prisma.course.upsert({
       where: { slug: "preview-qa-tajweed" },
       update: {
@@ -217,7 +245,7 @@ async function main() {
       },
     });
 
-    await prisma.libraryBook.upsert({
+    const book = await prisma.libraryBook.upsert({
       where: { slug: "preview-qa-tajweed-primer" },
       update: {
         title: "Preview QA Tajweed Primer",
@@ -229,12 +257,76 @@ async function main() {
         title: "Preview QA Tajweed Primer",
         slug: "preview-qa-tajweed-primer",
         author: "Preview QA Faculty",
-        language: "English",
+        language: "Urdu",
         category: "Quran & Tajweed",
         format: "PDF",
         pages: 48,
         summary: "Synthetic preview fixture book for QA testing.",
+        fileUrl: "https://7nlub6mfglale3it.public.blob.vercel-storage.com/sample-ur.pdf",
         status: "PUBLISHED",
+      },
+    });
+
+    await prisma.bookEdition.upsert({
+      where: { bookId_language: { bookId: book.id, language: "ur" } },
+      update: { status: "PUBLISHED", pdfUrl: "https://7nlub6mfglale3it.public.blob.vercel-storage.com/sample-ur.pdf" },
+      create: {
+        bookId: book.id,
+        language: "ur",
+        title: "تجوید پرائمر (اردو ایڈیشن)",
+        description: "اردو زبان میں تجوید کی بنیادی کتاب",
+        pdfUrl: "https://7nlub6mfglale3it.public.blob.vercel-storage.com/sample-ur.pdf",
+        pages: 48,
+        status: "PUBLISHED",
+      },
+    });
+
+    await prisma.bookEdition.upsert({
+      where: { bookId_language: { bookId: book.id, language: "en" } },
+      update: { status: "PUBLISHED", pdfUrl: "https://7nlub6mfglale3it.public.blob.vercel-storage.com/sample-en.pdf" },
+      create: {
+        bookId: book.id,
+        language: "en",
+        title: "Preview QA Tajweed Primer (English Edition)",
+        description: "English edition of the Tajweed study primer.",
+        pdfUrl: "https://7nlub6mfglale3it.public.blob.vercel-storage.com/sample-en.pdf",
+        translator: "Preview QA Translator",
+        pages: 52,
+        status: "PUBLISHED",
+      },
+    });
+
+    await prisma.courseResource.create({
+      data: {
+        title: "Makharij Practice Sheet",
+        description: "Private enrolled student worksheet for Lesson 1.",
+        resourceType: "WORKSHEET",
+        externalUrl: "https://shaykhabuibrahim.com/courses/preview-qa-tajweed",
+        courseId: course.id,
+        moduleTitle: "Module 1: Makharij al-Huruf",
+        status: "PUBLISHED",
+        uploadedById: teacherUser.id,
+      },
+    });
+
+    await prisma.studentProgressReport.create({
+      data: {
+        studentId: studentUser.id,
+        courseId: course.id,
+        teacherId: teacherUser.id,
+        periodType: "MONTHLY",
+        periodLabel: "January 2027",
+        attendancePercent: 100,
+        completionPercent: 25,
+        completedLessons: 1,
+        assignmentAverage: 90,
+        quizAverage: 88,
+        quranReadingNote: "Steady fluency improvement.",
+        tajweedNote: "Clear articulation of throat letters.",
+        teacherRemarks: "Consistent effort in live revision.",
+        improvements: "Continue daily 15-minute Makharij drill.",
+        status: "PUBLISHED",
+        publishedAt: new Date(),
       },
     });
 

@@ -2,22 +2,37 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Container, Section, SectionTitle } from "@/components/shared";
+import {
+  BOOK_EDITION_LABELS,
+  resolveBookEditionForLanguage,
+} from "@/data/books";
 import { resolveLocalizedInlineText, resolveLocalizedRichText } from "@/lib/content-localization";
 import type { SiteLocale } from "@/lib/locale";
 import { getPublicBookBySlug, getPublicBooks } from "@/services/book/book.service";
+import { BookShareButton } from "./BookShareButton";
 import styles from "./BookDetailPage.module.css";
 
 type BookDetailPageProps = {
   slug: string;
   locale?: SiteLocale;
+  lang?: string;
 };
 
-export async function BookDetailPage({ slug, locale = "en" }: BookDetailPageProps) {
+export async function BookDetailPage({ slug, locale = "en", lang }: BookDetailPageProps) {
   const book = await getPublicBookBySlug(slug);
 
   if (!book) {
     notFound();
   }
+
+  const { activeEdition, activeLanguage, isExactMatch, availableLanguages } =
+    resolveBookEditionForLanguage(book, lang || locale);
+  const effectiveTitle = activeEdition?.title || resolveLocalizedInlineText(book.title, locale);
+  const effectiveSummary =
+    activeEdition?.description || resolveLocalizedRichText(book.summary, locale);
+  const effectiveCover = activeEdition?.coverUrl || book.coverUrl || null;
+  const effectivePdf = activeEdition?.pdfUrl || book.fileUrl || null;
+  const effectivePages = activeEdition?.pages || book.pages;
 
   const relatedBooks = (await getPublicBooks())
     .filter((item) => item.slug !== book.slug)
@@ -88,26 +103,65 @@ export async function BookDetailPage({ slug, locale = "en" }: BookDetailPageProp
             <Badge variant="gold">
               {resolveLocalizedInlineText(book.category, locale) || book.category}
             </Badge>
-            <h1>{resolveLocalizedInlineText(book.title, locale)}</h1>
-            <p>{resolveLocalizedRichText(book.summary, locale)}</p>
-            {book.fileUrl ? (
-              <a
-                href={book.fileUrl}
-                className={styles.downloadButton}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {copy.download}
-              </a>
+            <h1>{effectiveTitle}</h1>
+            {book.author ? <p>Author: {book.author}</p> : null}
+            {activeEdition?.translator ? <p>Translator: {activeEdition.translator}</p> : null}
+            {!isExactMatch && activeLanguage ? (
+              <p>Showing available edition: {BOOK_EDITION_LABELS[activeLanguage]}</p>
             ) : null}
+            <p>{effectiveSummary}</p>
+            {availableLanguages.length > 1 ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
+                {availableLanguages.map((code) => (
+                  <Link
+                    key={code}
+                    href={`/books/${book.slug}?lang=${code}`}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: "999px",
+                      background: activeLanguage === code ? "#facc15" : "rgba(255,255,255,0.14)",
+                      color: activeLanguage === code ? "#111827" : "#ffffff",
+                      fontWeight: 700,
+                      textDecoration: "none",
+                      fontSize: "0.85rem",
+                    }}
+                  >
+                    {BOOK_EDITION_LABELS[code]}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+              {effectivePdf ? (
+                <>
+                  <a
+                    href={effectivePdf}
+                    className={styles.downloadButton}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {copy.download}
+                  </a>
+                  <a href={effectivePdf} className={styles.downloadButton} download>
+                    Download PDF
+                  </a>
+                </>
+              ) : null}
+              <BookShareButton
+                slug={activeLanguage ? `${book.slug}?lang=${activeLanguage}` : book.slug}
+                title={effectiveTitle}
+                author={book.author}
+                coverUrl={effectiveCover}
+              />
+            </div>
           </div>
 
           <div className={styles.panel}>
-            {book.coverUrl && !book.coverUrl.toLowerCase().endsWith(".pdf") ? (
+            {effectiveCover && !effectiveCover.toLowerCase().endsWith(".pdf") ? (
               <div className={styles.coverFrame}>
                 <Image
-                  src={book.coverUrl}
-                  alt={resolveLocalizedInlineText(book.title, locale)}
+                  src={effectiveCover}
+                  alt={effectiveTitle}
                   width={540}
                   height={720}
                   priority
@@ -116,16 +170,16 @@ export async function BookDetailPage({ slug, locale = "en" }: BookDetailPageProp
                   style={{ objectFit: "contain" }}
                 />
               </div>
-            ) : book.coverUrl ? (
+            ) : effectiveCover ? (
               <span
                 className={styles.cover}
-                style={{ backgroundImage: `url("${book.coverUrl}")` }}
+                style={{ backgroundImage: `url("${effectiveCover}")` }}
                 aria-hidden="true"
               />
             ) : null}
             <strong>{resolveLocalizedInlineText(book.format, locale)}</strong>
             <span>
-              {book.pages} {copy.pages}
+              {effectivePages} {copy.pages}
             </span>
             <p>{resolveLocalizedRichText(book.featuredNote, locale)}</p>
           </div>

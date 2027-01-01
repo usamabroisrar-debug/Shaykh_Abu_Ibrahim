@@ -126,6 +126,11 @@ model User {
   teachingLiveSessions LiveClassSession[]    @relation("TeacherLiveSessions")
   dailyRemindersCreated DailyReminder[]      @relation("ReminderAuthor")
   reminderBookmarks     DailyReminderBookmark[]
+  guardianLinks         GuardianStudentLink[] @relation("GuardianLinks")
+  studentGuardianLinks  GuardianStudentLink[] @relation("StudentGuardianLinks")
+  recurringClassSeries  RecurringClassSeries[] @relation("TeacherRecurringSeries")
+  studentProgressReports StudentProgressReport[] @relation("StudentProgressReports")
+  teacherProgressReports StudentProgressReport[] @relation("TeacherProgressReports")
 }
 
 model TeacherProfile {
@@ -179,6 +184,9 @@ model Course {
   reviews     Review[]
   payments    Payment[]
   liveSessions LiveClassSession[]
+  recurringSeries RecurringClassSeries[]
+  resources   CourseResource[]
+  progressReports StudentProgressReport[]
 }
 
 model Lesson {
@@ -196,6 +204,7 @@ model Lesson {
   progress  LessonProgress[]
   attendance Attendance[]
   liveSessions LiveClassSession[]
+  resources  CourseResource[]
 
   @@unique([courseId, slug])
 }
@@ -258,6 +267,8 @@ model LibraryBook {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
+  editions     BookEdition[]
+
   @@index([status, updatedAt])
 }
 
@@ -279,6 +290,11 @@ model Quiz {
   courseId    String?
   durationMinutes Int       @default(15)
   passingScore Int          @default(70)
+  maxAttempts Int           @default(1)
+  availableFrom DateTime?
+  availableUntil DateTime?
+  targetStudentIds Json?
+  resultsPublished Boolean  @default(false)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -291,8 +307,11 @@ model Quiz {
 model Question {
   id           String   @id @default(cuid())
   question     String
+  questionType String   @default("MCQ")
   options      Json
   correctIndex Int
+  marks        Int      @default(1)
+  order        Int      @default(0)
   explanation  String?
   quizId       String
   createdAt    DateTime @default(now())
@@ -305,11 +324,16 @@ model QuizAttempt {
   userId        String
   quizId        String
   score         Int      @default(0)
+  maxScore      Int      @default(0)
   totalQuestions Int     @default(0)
   answers       Json?
   startedAt     DateTime @default(now())
   completedAt   DateTime?
   resultVisible Boolean  @default(true)
+  passed        Boolean  @default(false)
+  teacherFeedback String?
+  gradedById    String?
+  gradedAt      DateTime?
 
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
@@ -322,7 +346,12 @@ model Assignment {
   title       String
   description String?
   courseId    String
+  lessonId    String?
   teacherId   String
+  status      PublishStatus    @default(PUBLISHED)
+  maxMarks    Int              @default(100)
+  attachmentUrl String?
+  targetStudentIds Json?
   dueDate     DateTime?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -341,6 +370,8 @@ model AssignmentSubmission {
   attachmentUrl String?
   grade       Int?
   feedback    String?
+  isLate      Boolean          @default(false)
+  resubmissionAllowed Boolean  @default(false)
   reviewedById String?
   reviewedAt  DateTime?
   createdAt   DateTime         @default(now())
@@ -419,6 +450,15 @@ model Admission {
   course    String?
   courseId  String?
   message   String?
+  preferredLanguage String?
+  currentLevel String?
+  preferredSchedule String?
+  assessmentTeacherId String?
+  assessmentSessionId String?
+  assessmentOutcome String?
+  teacherRecommendation String?
+  recommendedCourseId String?
+  isDemoRequested Boolean @default(false)
   status    AdmissionStatus @default(NEW)
   userId    String?
   createdAt DateTime @default(now())
@@ -495,12 +535,15 @@ model LiveClassSession {
   joinNote        String?
   recordingUrl    String?
   endedAt         DateTime?
+  seriesId        String?
+  targetStudentIds Json?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
   course          Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lesson          Lesson?         @relation(fields: [lessonId], references: [id], onDelete: SetNull)
   teacher         User            @relation("TeacherLiveSessions", fields: [teacherId], references: [id], onDelete: Cascade)
+  series          RecurringClassSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   attendance      Attendance[]
 
   @@index([courseId, startsAt])
@@ -612,4 +655,121 @@ model AdminOtpChallenge {
 
   @@index([userId, createdAt])
   @@index([expiresAt])
+}
+
+model GuardianStudentLink {
+  id           String   @id @default(cuid())
+  guardianId   String
+  studentId    String
+  relationship String?
+  isActive     Boolean  @default(true)
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  guardian     User     @relation("GuardianLinks", fields: [guardianId], references: [id], onDelete: Cascade)
+  student      User     @relation("StudentGuardianLinks", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([guardianId, studentId])
+  @@index([guardianId, isActive])
+}
+
+model RecurringClassSeries {
+  id               String   @id @default(cuid())
+  title            String
+  courseId         String
+  teacherId        String
+  frequency        String
+  daysOfWeek       Json?
+  startDate        DateTime
+  endDate          DateTime?
+  localTime        String
+  timezone         String   @default("Asia/Karachi")
+  durationMinutes  Int      @default(60)
+  joinNote         String?
+  exceptionDates   Json?
+  targetStudentIds Json?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher          User     @relation("TeacherRecurringSeries", fields: [teacherId], references: [id], onDelete: Cascade)
+  sessions         LiveClassSession[]
+
+  @@index([courseId, isActive])
+}
+
+model CourseResource {
+  id           String        @id @default(cuid())
+  title        String
+  description  String?
+  resourceType String
+  fileUrl      String?
+  externalUrl  String?
+  courseId     String
+  lessonId     String?
+  moduleTitle  String?
+  status       PublishStatus @default(PUBLISHED)
+  uploadedById String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  course       Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson       Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, status])
+}
+
+model StudentProgressReport {
+  id                String        @id @default(cuid())
+  studentId         String
+  courseId          String
+  teacherId         String
+  periodType        String
+  periodLabel       String
+  attendancePercent Int           @default(0)
+  completionPercent Int           @default(0)
+  completedLessons  Int           @default(0)
+  assignmentAverage Int?
+  quizAverage       Int?
+  quranReadingNote  String?
+  tajweedNote       String?
+  memorizationNote  String?
+  revisionNote      String?
+  teacherRemarks    String?
+  improvements      String?
+  status            PublishStatus @default(DRAFT)
+  publishedAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  student           User          @relation("StudentProgressReports", fields: [studentId], references: [id], onDelete: Cascade)
+  course            Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher           User          @relation("TeacherProgressReports", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, status])
+}
+
+model BookEdition {
+  id            String        @id @default(cuid())
+  bookId        String
+  language      String
+  title         String
+  subtitle      String?
+  description   String?
+  pdfUrl        String?
+  coverUrl      String?
+  translator    String?
+  editionInfo   String?
+  publishedYear String?
+  pages         Int?
+  status        PublishStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  book          LibraryBook   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, language])
+  @@index([language, status])
 }

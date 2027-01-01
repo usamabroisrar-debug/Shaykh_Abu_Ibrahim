@@ -69,6 +69,18 @@ function createEmptyDraft() {
     featuredNoteEn: "",
     featuredNoteUr: "",
     featuredNoteAr: "",
+    editionPdfUrl_ur: "",
+    editionCoverUrl_ur: "",
+    editionTranslator_ur: "",
+    editionStatus_ur: "DRAFT" as "DRAFT" | "PUBLISHED" | "ARCHIVED",
+    editionPdfUrl_en: "",
+    editionCoverUrl_en: "",
+    editionTranslator_en: "",
+    editionStatus_en: "DRAFT" as "DRAFT" | "PUBLISHED" | "ARCHIVED",
+    editionPdfUrl_ar: "",
+    editionCoverUrl_ar: "",
+    editionTranslator_ar: "",
+    editionStatus_ar: "DRAFT" as "DRAFT" | "PUBLISHED" | "ARCHIVED",
   };
 }
 
@@ -86,6 +98,8 @@ export function BooksWorkspace({
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState("");
   const [bookFile, setBookFile] = useState<File | null>(null);
+  const [editionPdfFiles, setEditionPdfFiles] = useState<Partial<Record<LangTab, File | null>>>({});
+  const [editionCoverFiles, setEditionCoverFiles] = useState<Partial<Record<LangTab, File | null>>>({});
   const [isDragging, setIsDragging] = useState(false);
   const [formError, setFormError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -193,6 +207,8 @@ export function BooksWorkspace({
     setCoverFile(null);
     setCoverPreviewUrl("");
     setBookFile(null);
+    setEditionPdfFiles({});
+    setEditionCoverFiles({});
     if (coverInputRef.current) coverInputRef.current.value = "";
     if (bookFileInputRef.current) bookFileInputRef.current.value = "";
   }
@@ -206,6 +222,10 @@ export function BooksWorkspace({
   function startEdit(book: AdminBookRecord) {
     clearFileSelections();
     const matchedPredefined = matchPredefinedBookCategory(book.category);
+    const edByLang = new Map((book.editions || []).map((e) => [e.language, e]));
+    const urEd = edByLang.get("ur");
+    const enEd = edByLang.get("en");
+    const arEd = edByLang.get("ar");
     setDraft({
       id: book.id,
       slug: book.slug,
@@ -218,15 +238,27 @@ export function BooksWorkspace({
       status: book.status,
       fileUrl: book.fileUrl || "",
       coverUrl: book.coverUrl || "",
-      titleEn: book.localeContent?.title?.en || book.title || "",
-      titleUr: book.localeContent?.title?.ur || "",
-      titleAr: book.localeContent?.title?.ar || "",
-      summaryEn: book.localeContent?.summary?.en || book.summary || "",
-      summaryUr: book.localeContent?.summary?.ur || "",
-      summaryAr: book.localeContent?.summary?.ar || "",
+      titleEn: enEd?.title || book.localeContent?.title?.en || book.title || "",
+      titleUr: urEd?.title || book.localeContent?.title?.ur || "",
+      titleAr: arEd?.title || book.localeContent?.title?.ar || "",
+      summaryEn: enEd?.description || book.localeContent?.summary?.en || book.summary || "",
+      summaryUr: urEd?.description || book.localeContent?.summary?.ur || "",
+      summaryAr: arEd?.description || book.localeContent?.summary?.ar || "",
       featuredNoteEn: book.localeContent?.featuredNote?.en || book.featuredNote || "",
       featuredNoteUr: book.localeContent?.featuredNote?.ur || "",
       featuredNoteAr: book.localeContent?.featuredNote?.ar || "",
+      editionPdfUrl_ur: urEd?.pdfUrl || "",
+      editionCoverUrl_ur: urEd?.coverUrl || "",
+      editionTranslator_ur: urEd?.translator || "",
+      editionStatus_ur: urEd?.status || (urEd?.pdfUrl ? "PUBLISHED" : "DRAFT"),
+      editionPdfUrl_en: enEd?.pdfUrl || "",
+      editionCoverUrl_en: enEd?.coverUrl || "",
+      editionTranslator_en: enEd?.translator || "",
+      editionStatus_en: enEd?.status || (enEd?.pdfUrl ? "PUBLISHED" : "DRAFT"),
+      editionPdfUrl_ar: arEd?.pdfUrl || "",
+      editionCoverUrl_ar: arEd?.coverUrl || "",
+      editionTranslator_ar: arEd?.translator || "",
+      editionStatus_ar: arEd?.status || (arEd?.pdfUrl ? "PUBLISHED" : "DRAFT"),
     });
     setFormError("");
     formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -323,6 +355,21 @@ export function BooksWorkspace({
 
       if (coverFile) formData.set("coverFile", coverFile);
       if (bookFile) formData.set("bookFile", bookFile);
+
+      for (const lc of ["ur", "en", "ar"] as LangTab[]) {
+        const pdfUrlVal = draft[`editionPdfUrl_${lc}`];
+        const coverUrlVal = draft[`editionCoverUrl_${lc}`];
+        const translatorVal = draft[`editionTranslator_${lc}`];
+        const statusVal = draft[`editionStatus_${lc}`];
+        const pdfFileVal = editionPdfFiles[lc];
+        const coverFileVal = editionCoverFiles[lc];
+        if (pdfUrlVal) formData.set(`editionPdfUrl_${lc}`, pdfUrlVal);
+        if (coverUrlVal) formData.set(`editionCoverUrl_${lc}`, coverUrlVal);
+        if (translatorVal) formData.set(`editionTranslator_${lc}`, translatorVal);
+        formData.set(`editionStatus_${lc}`, statusVal);
+        if (pdfFileVal) formData.set(`editionPdf_${lc}`, pdfFileVal);
+        if (coverFileVal) formData.set(`editionCover_${lc}`, coverFileVal);
+      }
 
       const res = await saveAction(formData);
       if (!res.ok) {
@@ -743,6 +790,60 @@ export function BooksWorkspace({
                   placeholder="e.g. Recommended for beginner students"
                 />
               </label>
+              <div className={styles.gridTwo}>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>English Edition PDF</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className={styles.input}
+                    onChange={(e) =>
+                      setEditionPdfFiles((p) => ({ ...p, en: e.target.files?.[0] || null }))
+                    }
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>English Edition Status</span>
+                  <select
+                    className={styles.select}
+                    value={draft.editionStatus_en}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        editionStatus_en: e.target.value as "DRAFT" | "PUBLISHED" | "ARCHIVED",
+                      }))
+                    }
+                  >
+                    <option value="DRAFT">Draft (Not Uploaded / Hidden)</option>
+                    <option value="PUBLISHED">Published</option>
+                    <option value="ARCHIVED">Archived</option>
+                  </select>
+                </label>
+              </div>
+              <div className={styles.gridTwo}>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>English Translator (optional)</span>
+                  <input
+                    className={styles.input}
+                    value={draft.editionTranslator_en}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, editionTranslator_en: e.target.value }))
+                    }
+                    placeholder="Translator name"
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>English Cover Override (optional)</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className={styles.input}
+                    onChange={(e) =>
+                      setEditionCoverFiles((p) => ({ ...p, en: e.target.files?.[0] || null }))
+                    }
+                  />
+                </label>
+              </div>
             </div>
 
             <div className={langTab === "ur" ? styles.form : styles.hiddenPanel}>
@@ -781,6 +882,47 @@ export function BooksWorkspace({
                   value={draft.featuredNoteUr}
                   onChange={(e) => setDraft((p) => ({ ...p, featuredNoteUr: e.target.value }))}
                   placeholder="طلبہ کے لیے مختصر نوٹ..."
+                />
+              </label>
+              <div className={styles.gridTwo}>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Urdu Edition PDF</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className={styles.input}
+                    onChange={(e) =>
+                      setEditionPdfFiles((p) => ({ ...p, ur: e.target.files?.[0] || null }))
+                    }
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Urdu Edition Status</span>
+                  <select
+                    className={styles.select}
+                    value={draft.editionStatus_ur}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        editionStatus_ur: e.target.value as "DRAFT" | "PUBLISHED" | "ARCHIVED",
+                      }))
+                    }
+                  >
+                    <option value="DRAFT">Draft</option>
+                    <option value="PUBLISHED">Published</option>
+                    <option value="ARCHIVED">Archived</option>
+                  </select>
+                </label>
+              </div>
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Urdu Cover Override (optional)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className={styles.input}
+                  onChange={(e) =>
+                    setEditionCoverFiles((p) => ({ ...p, ur: e.target.files?.[0] || null }))
+                  }
                 />
               </label>
             </div>
@@ -823,6 +965,60 @@ export function BooksWorkspace({
                   placeholder="ملاحظة مميزة..."
                 />
               </label>
+              <div className={styles.gridTwo}>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Arabic Edition PDF</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className={styles.input}
+                    onChange={(e) =>
+                      setEditionPdfFiles((p) => ({ ...p, ar: e.target.files?.[0] || null }))
+                    }
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Arabic Edition Status</span>
+                  <select
+                    className={styles.select}
+                    value={draft.editionStatus_ar}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        editionStatus_ar: e.target.value as "DRAFT" | "PUBLISHED" | "ARCHIVED",
+                      }))
+                    }
+                  >
+                    <option value="DRAFT">Draft (Not Uploaded / Hidden)</option>
+                    <option value="PUBLISHED">Published</option>
+                    <option value="ARCHIVED">Archived</option>
+                  </select>
+                </label>
+              </div>
+              <div className={styles.gridTwo}>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Arabic Translator (optional)</span>
+                  <input
+                    className={styles.input}
+                    value={draft.editionTranslator_ar}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, editionTranslator_ar: e.target.value }))
+                    }
+                    placeholder="اسم المترجم"
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Arabic Cover Override (optional)</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className={styles.input}
+                    onChange={(e) =>
+                      setEditionCoverFiles((p) => ({ ...p, ar: e.target.files?.[0] || null }))
+                    }
+                  />
+                </label>
+              </div>
             </div>
 
             <div className={styles.formActions}>

@@ -31,8 +31,10 @@ import { LocalDateTime } from "@/components/lms/LocalDateTime";
 import { PaymentCheckoutButton } from "@/components/lms/PaymentCheckoutButton";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { auth, getDashboardPath } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getThemeFromCookies, type SiteTheme } from "@/lib/theme";
 import { getStudentDashboardData } from "@/lib/dashboard";
+import { getAuthorizedCourseResourcesForStudent } from "@/services/lms/lms-academic.service";
 import {
   markLessonCompleteAction,
   markNotificationReadAction,
@@ -321,7 +323,11 @@ export default async function StudentDashboardPage() {
     redirect("/login?next=/student");
   }
 
-  if (!["STUDENT", "PARENT"].includes(session.user.role)) {
+  if (session.user.role === "PARENT") {
+    redirect("/parent");
+  }
+
+  if (session.user.role !== "STUDENT") {
     redirect(getDashboardPath(session.user.role));
   }
 
@@ -332,6 +338,21 @@ export default async function StudentDashboardPage() {
   } catch {
     dashboard = emptyDashboard;
   }
+
+  const [courseResources, progressReports] = await Promise.all([
+    getAuthorizedCourseResourcesForStudent(session.user.id).catch(() => []),
+    prisma.studentProgressReport
+      .findMany({
+        where: { studentId: session.user.id, status: "PUBLISHED" },
+        include: {
+          course: { select: { title: true } },
+          teacher: { select: { name: true, email: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      })
+      .catch(() => []),
+  ]);
 
   const userName = session.user.name || "Student";
   const userEmail = session.user.email || "student";
@@ -809,6 +830,83 @@ export default async function StudentDashboardPage() {
               <EmptyState
                 title="No notifications"
                 description="Important admission, class, and certificate updates will appear here."
+              />
+            )}
+          </section>
+
+          <section id="e-library" className={styles.panel}>
+            <div className={styles.panelHeader}>
+              <div>
+                <span className={styles.panelKicker}>Private E-Library</span>
+                <h2>Course study resources</h2>
+              </div>
+              <span className={styles.counter}>{courseResources.length}</span>
+            </div>
+            {courseResources.length ? (
+              <div className={styles.compactList}>
+                {courseResources.map((res) => (
+                  <article key={res.id} className={styles.compactItem}>
+                    <strong>{res.title}</strong>
+                    <span>
+                      {res.course.title} • {res.resourceType}
+                      {res.moduleTitle ? ` • ${res.moduleTitle}` : ""}
+                    </span>
+                    {res.description ? <p>{res.description}</p> : null}
+                    <div className={styles.itemActions}>
+                      <a
+                        href={`/api/lms/resources/${res.id}/download`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open / Download
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="No private course resources yet"
+                description="Textbooks, notes, worksheets, and audio lessons for your enrolled courses will appear here."
+              />
+            )}
+          </section>
+
+          <section id="progress-reports" className={styles.panel}>
+            <div className={styles.panelHeader}>
+              <div>
+                <span className={styles.panelKicker}>Academic Reports</span>
+                <h2>Progress reports</h2>
+              </div>
+              <span className={styles.counter}>{progressReports.length}</span>
+            </div>
+            {progressReports.length ? (
+              <div className={styles.compactList}>
+                {progressReports.map((rep) => (
+                  <article key={rep.id} className={styles.compactItem}>
+                    <strong>
+                      {rep.course.title} — {rep.periodLabel} ({rep.periodType})
+                    </strong>
+                    <span>
+                      Attendance: {rep.attendancePercent}% • Completion: {rep.completionPercent}%
+                    </span>
+                    {rep.teacherRemarks ? <p>{rep.teacherRemarks}</p> : null}
+                    <div className={styles.itemActions}>
+                      <a
+                        href={`/api/lms/reports/${rep.id}/pdf`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Download PDF
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="No published reports yet"
+                description="Weekly, monthly, and completion reports published by your teachers will appear here."
               />
             )}
           </section>

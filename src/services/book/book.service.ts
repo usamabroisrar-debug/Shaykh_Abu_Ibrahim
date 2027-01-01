@@ -5,7 +5,10 @@ import {
   matchPredefinedBookCategory,
   normalizeBookCategory,
   normalizeBookCategoryWhitespace,
+  normalizeBookEditionLang,
   type Book,
+  type BookEditionItem,
+  type BookEditionLang,
 } from "@/data/books";
 import { normalizeSlug } from "@/utils/slug";
 
@@ -84,6 +87,21 @@ async function buildUniqueBookSlug(baseValue: string, existingId?: string) {
   }
 }
 
+type DbBookEdition = {
+  id: string;
+  language: string;
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  pdfUrl: string | null;
+  coverUrl: string | null;
+  translator: string | null;
+  editionInfo: string | null;
+  publishedYear: string | null;
+  pages: number | null;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+};
+
 function mapDatabaseBook(book: {
   id: string;
   title: string;
@@ -98,11 +116,59 @@ function mapDatabaseBook(book: {
   fileUrl?: string | null;
   coverUrl?: string | null;
   localeContent: unknown;
+  editions?: DbBookEdition[];
 }): Book {
   const localeContent = normalizeLocaleContent(book.localeContent);
   const title = resolveLocaleBucket(localeContent.title, book.title);
   const summary = resolveLocaleBucket(localeContent.summary, book.summary);
   const featuredNote = resolveLocaleBucket(localeContent.featuredNote, book.featuredNote);
+
+  const editionsMap: Partial<Record<BookEditionLang, BookEditionItem>> = {};
+  for (const ed of book.editions || []) {
+    const lang = normalizeBookEditionLang(ed.language);
+    if (!lang) continue;
+    if (ed.status === "PUBLISHED" && ed.pdfUrl) {
+      editionsMap[lang] = {
+        id: ed.id,
+        language: lang,
+        title: ed.title,
+        subtitle: ed.subtitle,
+        description: ed.description,
+        pdfUrl: ed.pdfUrl,
+        coverUrl: ed.coverUrl || book.coverUrl || null,
+        translator: ed.translator,
+        editionInfo: ed.editionInfo,
+        publishedYear: ed.publishedYear,
+        pages: ed.pages ?? book.pages,
+        status: ed.status,
+      };
+    }
+  }
+
+  // Backward-compatible legacy Urdu/primary PDF association
+  if (book.fileUrl) {
+    const legacyLang = normalizeBookEditionLang(book.language) || "ur";
+    if (!editionsMap[legacyLang]) {
+      const localizedTitle =
+        localeContent.title?.[legacyLang]?.trim() || book.title;
+      const localizedDesc =
+        localeContent.summary?.[legacyLang]?.trim() || book.summary;
+      editionsMap[legacyLang] = {
+        language: legacyLang,
+        title: localizedTitle,
+        description: localizedDesc,
+        pdfUrl: book.fileUrl,
+        coverUrl: book.coverUrl || null,
+        pages: book.pages,
+        status: "PUBLISHED",
+      };
+    }
+  }
+
+  const orderedLangs: BookEditionLang[] = ["ur", "en", "ar"];
+  const availableLanguages = orderedLangs.filter((lang) =>
+    Boolean(editionsMap[lang]?.pdfUrl && editionsMap[lang]?.status === "PUBLISHED")
+  );
 
   return {
     id: book.id,
@@ -118,6 +184,8 @@ function mapDatabaseBook(book: {
       featuredNote || "Useful companion for guided academy study.",
     fileUrl: book.fileUrl || null,
     coverUrl: book.coverUrl || null,
+    editions: editionsMap,
+    availableLanguages,
   };
 }
 
@@ -128,12 +196,22 @@ const getCachedPublishedBooks = unstable_cache(
         where: {
           status: "PUBLISHED",
         },
+        include: {
+          editions: true,
+        },
         orderBy: {
           updatedAt: "desc",
         },
       });
     } catch {
-      return [];
+      try {
+        return await prisma.libraryBook.findMany({
+          where: { status: "PUBLISHED" },
+          orderBy: { updatedAt: "desc" },
+        });
+      } catch {
+        return [];
+      }
     }
   },
   ["public-books-list"],
@@ -181,9 +259,6 @@ export async function getPublicBooksFiltered(options?: {
   if (category && category.toLowerCase() !== "all") {
     where.category = { equals: normalizeBookCategory(category), mode: "insensitive" };
   }
-  if (language && language.toLowerCase() !== "all") {
-    where.language = { contains: language, mode: "insensitive" };
-  }
   if (query) {
     where.OR = [
       { title: { contains: query, mode: "insensitive" } },
@@ -196,9 +271,15 @@ export async function getPublicBooksFiltered(options?: {
   try {
     const rows = await prisma.libraryBook.findMany({
       where,
+      include: { editions: true },
       orderBy: { updatedAt: "desc" },
     });
-    return rows.map(mapDatabaseBook);
+    const mapped = rows.map(mapDatabaseBook);
+    const langCode = normalizeBookEditionLang(language);
+    if (langCode) {
+      return mapped.filter((b) => b.availableLanguages?.includes(langCode));
+    }
+    return mapped;
   } catch {
     return [];
   }
@@ -218,6 +299,7 @@ export async function getPublicBookBySlug(slug: string) {
           slug,
           status: "PUBLISHED",
         },
+        include: { editions: true },
       });
 
       if (databaseBook) {
@@ -238,12 +320,86 @@ export async function getAdminBooks() {
 
   try {
     return await prisma.libraryBook.findMany({
+      include: {
+        editions: true,
+      },
       orderBy: {
         updatedAt: "desc",
       },
     });
   } catch {
-    return [];
+    try {
+      return await prisma.libraryBook.findMany({
+        orderBy: {
+          updatedAt: "desc",
+        },
+      });
+    } catch {
+      return [];
+    }
+  }
+}
+
+export type BookEditionUpsertInput = {
+  language: BookEditionLang;
+  title?: string;
+  subtitle?: string | null;
+  description?: string | null;
+  pdfUrl?: string | null;
+  coverUrl?: string | null;
+  translator?: string | null;
+  editionInfo?: string | null;
+  publishedYear?: string | null;
+  pages?: number | null;
+  status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+};
+
+export async function syncBookEditions(
+  bookId: string,
+  editions: BookEditionUpsertInput[]
+) {
+  for (const ed of editions) {
+    const title = ed.title?.trim() || "";
+    const pdfUrl = ed.pdfUrl?.trim() || null;
+    const coverUrl = ed.coverUrl?.trim() || null;
+    if (!title && !pdfUrl && !coverUrl) {
+      continue;
+    }
+
+    await prisma.bookEdition.upsert({
+      where: {
+        bookId_language: {
+          bookId,
+          language: ed.language,
+        },
+      },
+      update: {
+        title: title || `${ed.language.toUpperCase()} Edition`,
+        subtitle: ed.subtitle?.trim() || null,
+        description: ed.description?.trim() || null,
+        pdfUrl,
+        coverUrl,
+        translator: ed.translator?.trim() || null,
+        editionInfo: ed.editionInfo?.trim() || null,
+        publishedYear: ed.publishedYear?.trim() || null,
+        pages: typeof ed.pages === "number" && ed.pages > 0 ? ed.pages : null,
+        status: ed.status || (pdfUrl ? "PUBLISHED" : "DRAFT"),
+      },
+      create: {
+        bookId,
+        language: ed.language,
+        title: title || `${ed.language.toUpperCase()} Edition`,
+        subtitle: ed.subtitle?.trim() || null,
+        description: ed.description?.trim() || null,
+        pdfUrl,
+        coverUrl,
+        translator: ed.translator?.trim() || null,
+        editionInfo: ed.editionInfo?.trim() || null,
+        publishedYear: ed.publishedYear?.trim() || null,
+        pages: typeof ed.pages === "number" && ed.pages > 0 ? ed.pages : null,
+        status: ed.status || (pdfUrl ? "PUBLISHED" : "DRAFT"),
+      },
+    });
   }
 }
 

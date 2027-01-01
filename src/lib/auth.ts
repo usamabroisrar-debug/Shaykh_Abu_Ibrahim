@@ -24,6 +24,7 @@ export function getDashboardPath(role?: string | null) {
     case "TEACHER":
       return "/teacher";
     case "PARENT":
+      return "/parent";
     case "STUDENT":
     default:
       return "/student";
@@ -44,7 +45,7 @@ function isProfileComplete(user: {
     return Boolean(user.teacherProfile?.bio);
   }
 
-  if (user.role === "STUDENT" || user.role === "PARENT") {
+  if (user.role === "STUDENT") {
     return Boolean(user.studentProfile?.guardianName && user.studentProfile?.timezone);
   }
 
