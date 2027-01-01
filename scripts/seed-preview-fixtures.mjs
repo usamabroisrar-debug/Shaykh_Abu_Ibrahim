@@ -62,6 +62,22 @@ async function main() {
 
     const demoPasswordHash = await bcrypt.hash("PreviewQaPass!2026", 10);
 
+    const superEmail = (process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
+    const superPass = (process.env.SUPER_ADMIN_PASSWORD || "").trim();
+    if (superEmail && superPass) {
+      const superHash = await bcrypt.hash(superPass, 12);
+      await prisma.user.upsert({
+        where: { email: superEmail },
+        update: { name: "Super Admin", role: "SUPER_ADMIN", password: superHash },
+        create: {
+          email: superEmail,
+          name: "Super Admin",
+          password: superHash,
+          role: "SUPER_ADMIN",
+        },
+      });
+    }
+
     const adminUser = await prisma.user.upsert({
       where: { email: "preview-admin@example.test" },
       update: { name: "Preview QA Admin", role: "ADMIN", password: demoPasswordHash },

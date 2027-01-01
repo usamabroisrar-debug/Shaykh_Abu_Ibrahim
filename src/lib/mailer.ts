@@ -1,6 +1,37 @@
 import nodemailer from "nodemailer";
 import { getSiteUrl } from "@/lib/site-url";
 
+export function isPreviewEmailRecipientAllowed(rawEmail: string): boolean {
+  if (process.env.VERCEL_ENV !== "preview") {
+    return true;
+  }
+
+  const normalized = rawEmail.trim().toLowerCase();
+  if (!normalized) {
+    return false;
+  }
+
+  const allowed = new Set<string>();
+  const adminSecurity = process.env.ADMIN_SECURITY_EMAIL?.trim().toLowerCase();
+  const smtpUser = process.env.SMTP_USER?.trim().toLowerCase();
+  if (adminSecurity) allowed.add(adminSecurity);
+  if (smtpUser) allowed.add(smtpUser);
+
+  const extra = process.env.PREVIEW_EMAIL_ALLOWLIST?.trim();
+  if (extra) {
+    for (const entry of extra.split(",")) {
+      const cleaned = entry.trim().toLowerCase();
+      if (cleaned) allowed.add(cleaned);
+    }
+  }
+
+  if (allowed.size === 0) {
+    return false;
+  }
+
+  return allowed.has(normalized);
+}
+
 export function isPasswordResetEmailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY?.trim());
 }
@@ -9,7 +40,18 @@ export async function sendPasswordResetEmail(input: {
   to: string;
   name?: string | null;
   rawToken: string;
-}): Promise<{ delivered: boolean; reason?: "RESEND_NOT_CONFIGURED" | "RESEND_DELIVERY_FAILED" }> {
+}): Promise<{ delivered: boolean; reason?: "RESEND_NOT_CONFIGURED" | "RESEND_DELIVERY_FAILED" | "PREVIEW_RECIPIENT_BLOCKED" }> {
+  if (!isPreviewEmailRecipientAllowed(input.to)) {
+    console.warn(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        scope: "mailer",
+        event: "preview_recipient_blocked",
+        channel: "password_reset",
+      })
+    );
+    return { delivered: false, reason: "PREVIEW_RECIPIENT_BLOCKED" };
+  }
   const baseUrl = getSiteUrl();
   const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(input.rawToken)}`;
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
@@ -189,6 +231,18 @@ export async function sendAdminOtpEmail(input: {
     `Al-Shaikh Abu Ibrahim Israr Ahmed <${user}>`;
   const recipient = input.to.trim().toLowerCase();
 
+  if (!isPreviewEmailRecipientAllowed(recipient)) {
+    console.warn(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        scope: "mailer",
+        event: "preview_recipient_blocked",
+        channel: "admin_otp",
+      })
+    );
+    return { delivered: false, reason: "SMTP_DELIVERY_FAILED" };
+  }
+
   if (
     /[\r\n]/.test(from) ||
     /[\r\n]/.test(recipient) ||
@@ -264,11 +318,23 @@ export async function sendLiveClassNotificationEmail(input: {
 }): Promise<{
   delivered: boolean;
   provider?: "resend" | "smtp";
-  reason?: "NOT_CONFIGURED" | "DELIVERY_FAILED";
+  reason?: "NOT_CONFIGURED" | "DELIVERY_FAILED" | "PREVIEW_RECIPIENT_BLOCKED";
 }> {
   const recipient = input.to.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || /[\r\n]/.test(recipient)) {
     return { delivered: false, reason: "DELIVERY_FAILED" };
+  }
+
+  if (!isPreviewEmailRecipientAllowed(recipient)) {
+    console.warn(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        scope: "mailer",
+        event: "preview_recipient_blocked",
+        channel: "live_class",
+      })
+    );
+    return { delivered: false, reason: "PREVIEW_RECIPIENT_BLOCKED" };
   }
 
   const safeName = escapeHtml(input.recipientName?.trim() || "Assalamu Alaikum");
