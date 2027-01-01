@@ -119,8 +119,9 @@ export async function BookDetailPage({ slug, locale = "en", lang }: BookDetailPa
                     style={{
                       padding: "6px 12px",
                       borderRadius: "999px",
-                      background: activeLanguage === code ? "#facc15" : "rgba(255,255,255,0.14)",
-                      color: activeLanguage === code ? "#111827" : "#ffffff",
+                      background: activeLanguage === code ? "#064e3b" : "#ffffff",
+                      color: activeLanguage === code ? "#ffffff" : "#064e3b",
+                      border: "1px solid #064e3b",
                       fontWeight: 700,
                       textDecoration: "none",
                       fontSize: "0.85rem",
