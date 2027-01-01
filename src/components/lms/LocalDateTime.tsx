@@ -23,6 +23,21 @@ function formatCountdown(startsAtMs: number, durationMinutes: number, nowMs: num
   return `Starts in ${days}d ${hours % 24}h`;
 }
 
+function formatLocalDateString(date: Date): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(date);
+  } catch {
+    return date.toLocaleString();
+  }
+}
+
 export function LocalDateTime({
   iso,
   durationMinutes = 60,
@@ -36,8 +51,11 @@ export function LocalDateTime({
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "Scheduled";
     return `${new Intl.DateTimeFormat("en-US", {
-      dateStyle: "medium",
-      timeStyle: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
       timeZone: "UTC",
     }).format(d)} UTC`;
   });
@@ -48,13 +66,7 @@ export function LocalDateTime({
     if (Number.isNaN(d.getTime())) return;
 
     const update = () => {
-      setFormatted(
-        new Intl.DateTimeFormat(undefined, {
-          dateStyle: "medium",
-          timeStyle: "short",
-          timeZoneName: "short",
-        }).format(d)
-      );
+      setFormatted(formatLocalDateString(d));
       if (showCountdown) {
         setCountdown(formatCountdown(d.getTime(), durationMinutes, Date.now()));
       }

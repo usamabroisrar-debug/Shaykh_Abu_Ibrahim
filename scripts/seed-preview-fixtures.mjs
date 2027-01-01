@@ -3,8 +3,9 @@
  *
  * SAFETY:
  * - Dry-run by default unless `--apply --confirm-preview-db` is passed.
- * - Refuses to run if VERCEL_ENV === "production" or if host matches Production.
- * - Uses upsert/create only (no deleteMany/truncate/drop) and zero production user data.
+ * - Requires `PREVIEW_DATABASE_URL` (refuses to run against `DATABASE_URL` if hosts match).
+ * - Refuses to run if VERCEL_ENV === "production".
+ * - Contains zero production user records or real credentials.
  */
 import bcrypt from "bcrypt";
 import { PrismaClient } from "@prisma/client";
@@ -15,9 +16,11 @@ const args = new Set(process.argv.slice(2));
 const shouldApply = args.has("--apply") && args.has("--confirm-preview-db");
 
 async function main() {
-  const databaseUrl = process.env.PREVIEW_DATABASE_URL || process.env.DATABASE_URL || "";
-  if (!databaseUrl) {
-    console.error("Missing PREVIEW_DATABASE_URL or DATABASE_URL.");
+  const previewUrl = (process.env.PREVIEW_DATABASE_URL || "").trim();
+  const prodUrl = (process.env.DATABASE_URL || "").trim();
+
+  if (!previewUrl) {
+    console.error("ABORT: PREVIEW_DATABASE_URL is missing.");
     process.exit(1);
   }
 
@@ -26,24 +29,37 @@ async function main() {
     process.exit(1);
   }
 
-  const parsedUrl = new URL(databaseUrl);
-  if (parsedUrl.hostname.includes("ep-holy-bread-aoozr5px")) {
-    console.error("ABORT: Refusing to seed Production Neon host!");
-    process.exit(1);
+  const parsedPreview = new URL(previewUrl);
+  if (prodUrl) {
+    const parsedProd = new URL(prodUrl);
+    if (parsedPreview.hostname === parsedProd.hostname) {
+      console.error("ABORT: PREVIEW_DATABASE_URL host matches DATABASE_URL (Production).");
+      process.exit(1);
+    }
   }
 
-  console.log(`Target DB host: ${parsedUrl.hostname} | database: ${parsedUrl.pathname.slice(1)}`);
+  console.log(`Target Preview DB host: ${parsedPreview.hostname} | db: ${parsedPreview.pathname.slice(1)}`);
 
-  if (!shouldApply) {
-    console.log("DRY RUN: Pass --apply --confirm-preview-db after verifying target DB is isolated Preview.");
-    return;
-  }
-
-  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const pool = new pg.Pool({ connectionString: previewUrl });
   const adapter = new PrismaPg(pool);
   const prisma = new PrismaClient({ adapter });
 
   try {
+    const beforeCounts = {
+      users: await prisma.user.count(),
+      courses: await prisma.course.count(),
+      books: await prisma.libraryBook.count(),
+      blogs: await prisma.blog.count(),
+      reminders: await prisma.dailyReminder.count(),
+      liveClasses: await prisma.liveClassSession.count(),
+    };
+    console.log("BEFORE_COUNTS:", JSON.stringify(beforeCounts));
+
+    if (!shouldApply) {
+      console.log("DRY RUN: Pass --apply --confirm-preview-db to seed isolated preview-qa fixtures.");
+      return;
+    }
+
     const demoPasswordHash = await bcrypt.hash("PreviewQaPass!2026", 10);
 
     const adminUser = await prisma.user.upsert({
@@ -54,17 +70,6 @@ async function main() {
         name: "Preview QA Admin",
         password: demoPasswordHash,
         role: "ADMIN",
-      },
-    });
-
-    const editorUser = await prisma.user.upsert({
-      where: { email: "preview-editor@example.test" },
-      update: { name: "Preview QA Editor", role: "EDITOR", password: demoPasswordHash },
-      create: {
-        email: "preview-editor@example.test",
-        name: "Preview QA Editor",
-        password: demoPasswordHash,
-        role: "EDITOR",
       },
     });
 
@@ -84,12 +89,14 @@ async function main() {
       update: {
         headline: "Quran & Tajweed Instructor",
         bio: "Preview QA test faculty account.",
+        expertise: "Tajweed & Qira'at",
         localeContent: { approvalStatus: "APPROVED" },
       },
       create: {
         userId: teacherUser.id,
         headline: "Quran & Tajweed Instructor",
         bio: "Preview QA test faculty account.",
+        expertise: "Tajweed & Qira'at",
         localeContent: { approvalStatus: "APPROVED" },
       },
     });
@@ -105,30 +112,19 @@ async function main() {
       },
     });
 
-    const unenrolledStudent = await prisma.user.upsert({
-      where: { email: "preview-unenrolled@example.test" },
-      update: { name: "Preview Unenrolled Student", role: "STUDENT", password: demoPasswordHash },
-      create: {
-        email: "preview-unenrolled@example.test",
-        name: "Preview Unenrolled Student",
-        password: demoPasswordHash,
-        role: "STUDENT",
-      },
-    });
-
     const course = await prisma.course.upsert({
       where: { slug: "preview-qa-tajweed" },
       update: {
-        title: "Preview QA Tajweed Course",
+        title: "Preview QA Tajweed Foundation",
         status: "PUBLISHED",
         featured: true,
         teacherId: teacherUser.id,
       },
       create: {
-        title: "Preview QA Tajweed Course",
+        title: "Preview QA Tajweed Foundation",
         slug: "preview-qa-tajweed",
-        description: "Isolated Preview QA course for Live Class, curriculum, and LMS testing.",
-        content: "Structured Tajweed curriculum with live practice and weekly recitation review.",
+        description: "Isolated Preview QA course for Live Class, Curriculum, and LMS testing.",
+        content: "Structured Tajweed foundation program with weekly live practice.",
         level: "Beginner",
         duration: "8 weeks",
         status: "PUBLISHED",
@@ -137,41 +133,68 @@ async function main() {
         localeContent: {
           category: "Quran & Tajweed",
           featuredOrder: 1,
-          structuredInfo: {
-            audience: "Adults & Youth",
-            schedule: "Twice weekly",
-            outcomes: ["Master Makharij", "Apply Sifaat accurately"],
-          },
           curriculumModules: [
             {
-              title: "Module 1: Foundations of Makharij",
+              title: "Module 1: Makharij al-Huruf",
               topics: ["Throat letters", "Tongue articulation points", "Lip letters"],
             },
             {
               title: "Module 2: Noon Sakinah & Tanween",
-              topics: ["Izhar", "Idgham", "Iqlab & Ikhfa"],
+              topics: ["Izhar", "Idgham", "Iqlab", "Ikhfa"],
+            },
+          ],
+          learningOutcomes: [
+            "Accurate pronunciation of Arabic letters",
+            "Confident application of Noon Sakinah rules",
+          ],
+        },
+      },
+    });
+
+    const courseTwo = await prisma.course.upsert({
+      where: { slug: "preview-qa-noorani-qaida" },
+      update: {
+        title: "Preview QA Noorani Qaida",
+        status: "PUBLISHED",
+        featured: true,
+        teacherId: teacherUser.id,
+      },
+      create: {
+        title: "Preview QA Noorani Qaida",
+        slug: "preview-qa-noorani-qaida",
+        description: "Step-by-step Arabic reading foundation for beginners.",
+        content: "Covers Arabic alphabet recognition, harakat, and joining letters.",
+        level: "Beginner",
+        duration: "12 weeks",
+        status: "PUBLISHED",
+        featured: true,
+        teacherId: teacherUser.id,
+        localeContent: {
+          category: "Noorani Qaida",
+          featuredOrder: 2,
+          curriculumModules: [
+            {
+              title: "Module 1: Individual Letters",
+              topics: ["Alif to Ya", "Heavy and light letters"],
             },
           ],
         },
       },
     });
 
-    const lesson = await prisma.lesson.upsert({
+    await prisma.lesson.upsert({
       where: {
         courseId_slug: {
           courseId: course.id,
           slug: "lesson-1-makharij",
         },
       },
-      update: {
-        title: "Lesson 1: Introduction to Makharij",
-        order: 1,
-      },
+      update: { title: "Lesson 1: Introduction to Makharij", order: 1 },
       create: {
+        courseId: course.id,
         title: "Lesson 1: Introduction to Makharij",
         slug: "lesson-1-makharij",
-        content: "Overview of articulation points with guided examples.",
-        courseId: course.id,
+        content: "Overview of the five main articulation areas.",
         order: 1,
         duration: 45,
         isPreview: true,
@@ -190,7 +213,7 @@ async function main() {
         studentId: studentUser.id,
         courseId: course.id,
         status: "ACTIVE",
-        progress: 15,
+        progress: 25,
       },
     });
 
@@ -209,8 +232,8 @@ async function main() {
         language: "English",
         category: "Quran & Tajweed",
         format: "PDF",
-        pages: 24,
-        summary: "Synthetic preview fixture book for isolated QA testing.",
+        pages: 48,
+        summary: "Synthetic preview fixture book for QA testing.",
         status: "PUBLISHED",
       },
     });
@@ -242,11 +265,9 @@ async function main() {
         title: "Preview QA Daily Reminder",
         slug: todaySlug,
         category: "HADITH",
-        shortDescription: "Virtue of learning and teaching the Quran.",
         arabicText: "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ",
         englishTranslation: "The best among you are those who learn the Quran and teach it.",
         sourceReference: "Sahih al-Bukhari 5027",
-        authenticityGrade: "Sahih",
         status: "PUBLISHED",
         publishedDate: new Date(),
         createdById: adminUser.id,
@@ -254,14 +275,11 @@ async function main() {
     });
 
     await prisma.certificate.upsert({
-      where: { certificateNo: "PREVIEW-CERT-001" },
-      update: {
-        studentName: "Preview QA Student",
-        courseName: course.title,
-      },
+      where: { verificationId: "PREVIEW-QA-CERT-001" },
+      update: { studentName: "Preview QA Student", courseName: course.title },
       create: {
-        certificateNo: "PREVIEW-CERT-001",
-        verificationId: "preview-verify-001",
+        certificateNo: "QA-2026-001",
+        verificationId: "PREVIEW-QA-CERT-001",
         studentName: "Preview QA Student",
         courseName: course.title,
         teacherName: "Preview QA Teacher",
@@ -272,15 +290,15 @@ async function main() {
     });
 
     await prisma.payment.upsert({
-      where: { referenceId: "PREVIEW-PAY-001" },
+      where: { referenceId: "PREVIEW-QA-PAY-001" },
       update: { status: "PAID" },
       create: {
         userId: studentUser.id,
         courseId: course.id,
-        amount: "49.00",
+        amount: 25,
         currency: "USD",
-        provider: "preview-test",
-        referenceId: "PREVIEW-PAY-001",
+        provider: "sandbox",
+        referenceId: "PREVIEW-QA-PAY-001",
         status: "PAID",
         paidAt: new Date(),
       },
@@ -292,7 +310,6 @@ async function main() {
       update: {
         title: "Preview QA Live Tajweed Class",
         courseId: course.id,
-        lessonId: lesson.id,
         teacherId: teacherUser.id,
         startsAt,
         durationMinutes: 60,
@@ -301,7 +318,6 @@ async function main() {
       create: {
         title: "Preview QA Live Tajweed Class",
         courseId: course.id,
-        lessonId: lesson.id,
         teacherId: teacherUser.id,
         roomName: "preview-qa-tajweed-room",
         startsAt,
@@ -311,33 +327,25 @@ async function main() {
       },
     });
 
-    const existingNotif = await prisma.notification.findFirst({
-      where: { userId: studentUser.id, title: "Preview QA Live Class Scheduled" },
-      select: { id: true },
+    await prisma.notification.create({
+      data: {
+        userId: studentUser.id,
+        title: "Preview QA Class Scheduled",
+        message: `Live class "${liveClass.title}" is scheduled for ${course.title}.`,
+        type: "GENERAL",
+      },
     });
-    if (!existingNotif) {
-      await prisma.notification.create({
-        data: {
-          userId: studentUser.id,
-          type: "GENERAL",
-          title: "Preview QA Live Class Scheduled",
-          message: `Preview QA Live Tajweed Class is scheduled. Join: /live-class/${liveClass.id}`,
-        },
-      });
-    }
 
-    console.log(
-      JSON.stringify({
-        ok: true,
-        adminId: adminUser.id,
-        editorId: editorUser.id,
-        teacherId: teacherUser.id,
-        studentId: studentUser.id,
-        unenrolledStudentId: unenrolledStudent.id,
-        courseId: course.id,
-        liveClassId: liveClass.id,
-      })
-    );
+    const afterCounts = {
+      users: await prisma.user.count(),
+      courses: await prisma.course.count(),
+      books: await prisma.libraryBook.count(),
+      blogs: await prisma.blog.count(),
+      reminders: await prisma.dailyReminder.count(),
+      liveClasses: await prisma.liveClassSession.count(),
+      courseTwoId: courseTwo.id,
+    };
+    console.log("AFTER_COUNTS:", JSON.stringify(afterCounts));
   } finally {
     await prisma.$disconnect();
     await pool.end();
