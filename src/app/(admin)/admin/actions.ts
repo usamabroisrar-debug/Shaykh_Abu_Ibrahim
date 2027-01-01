@@ -2149,9 +2149,10 @@ function serializeAdminBooks(
       book.localeContent && typeof book.localeContent === "object" && !Array.isArray(book.localeContent)
         ? (book.localeContent as AdminBookRecord["localeContent"])
         : null,
-    editions: Array.isArray((book as { editions?: AdminBookEditionRecord[] }).editions)
-      ? (book as { editions: AdminBookEditionRecord[] }).editions
-      : [],
+    editions:
+      "editions" in book && Array.isArray(book.editions)
+        ? (book.editions as unknown as AdminBookEditionRecord[])
+        : [],
     status: book.status,
     updatedAt: book.updatedAt.toISOString(),
   }));
