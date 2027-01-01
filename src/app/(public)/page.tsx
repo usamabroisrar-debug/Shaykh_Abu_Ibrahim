@@ -72,79 +72,89 @@ export async function HomePageContent({
       />
       {orderedSections.map((section) => {
         if (!section.enabled) return null;
+        if (section.key === "hero") {
+          return <Hero key={section.key} locale={locale} cmsHero={cms.hero} />;
+        }
+        if (section.key === "highlights") {
+          return (
+            <TrustStrip
+              key={section.key}
+              locale={locale}
+              highlights={cms.highlights}
+            />
+          );
+        }
+        let content: React.ReactNode = null;
         switch (section.key) {
-          case "hero":
-            return <Hero key={section.key} locale={locale} cmsHero={cms.hero} />;
-          case "highlights":
-            return (
-              <TrustStrip
-                key={section.key}
-                locale={locale}
-                highlights={cms.highlights}
-              />
-            );
           case "featuredCourses":
-            return legacySections.showCourses ? (
+            content = legacySections.showCourses ? (
               <CoursesSection
-                key={section.key}
                 locale={locale}
                 featuredConfig={cms.featuredCourses}
                 sectionConfig={section}
               />
             ) : null;
+            break;
           case "about":
-            return (
+            content = (
               <AboutSection
-                key={section.key}
                 locale={locale}
                 about={cms.about}
                 sectionHeading={section.heading}
                 sectionDescription={section.description}
               />
             );
+            break;
           case "methodology":
-            return (
+            content = (
               <LearningApproach
-                key={section.key}
                 locale={locale}
                 methodology={cms.methodology}
               />
             );
+            break;
           case "books":
-            return (
+            content = (
               <BooksShowcaseSection
-                key={section.key}
                 locale={locale}
                 booksConfig={cms.books}
                 sectionConfig={section}
               />
             );
+            break;
           case "dailyReminder":
-            return <DailyReminderSection key={section.key} locale={locale} />;
+            content = <DailyReminderSection locale={locale} />;
+            break;
           case "dailySlider":
-            return legacySections.showSlider ? (
-              <DailySliderSection key={section.key} locale={locale} />
+            content = legacySections.showSlider ? (
+              <DailySliderSection locale={locale} />
             ) : null;
+            break;
           case "articles":
-            return legacySections.showArticles ? (
+            content = legacySections.showArticles ? (
               <LatestArticlesSection
-                key={section.key}
                 locale={locale}
                 maxItems={cms.articles.maxItems}
                 sectionConfig={section}
               />
             ) : null;
+            break;
           case "askQuestion":
-            return legacySections.showAskQuestion ? (
+            content = legacySections.showAskQuestion ? (
               <AskQuestionSection
-                key={section.key}
                 locale={locale}
                 sectionConfig={section}
               />
             ) : null;
+            break;
           default:
-            return null;
+            content = null;
         }
+        return content ? (
+          <div key={section.key} className="belowFoldSection">
+            {content}
+          </div>
+        ) : null;
       })}
     </>
   );

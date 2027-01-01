@@ -8,6 +8,14 @@ const nextConfig: NextConfig = {
       "./public/fonts/AmiriQuran-Regular.ttf",
     ],
   },
+  outputFileTracingExcludes: {
+    "*": [
+      "./public/uploads/**",
+      "./public/fonts/JameelNooriNastaleeq.ttf",
+      "./public/images/hero-original.webp",
+      "./scratch/**",
+    ],
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
@@ -18,6 +26,8 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    inlineCss: true,
+    optimizePackageImports: ["lucide-react"],
     serverActions: {
       bodySizeLimit: "25mb",
     },
